@@ -4,6 +4,10 @@ All notable changes to this generator are documented in this file.
 The format is based on Keep a Changelog, and this project adheres to Semantic Versioning.
 (This is the changelog of the **generator** itself, distinct from the `docs/release/CHANGELOG.md` of each generated tool.)
 
+## [2.0.1] - 2026-12-06
+### Security
+- `sf` runner (`rules/sf-cli.md`): `run()` refuses any argument that contains `"`. On Windows `cross-spawn` runs the `sf.cmd` shim through `cmd.exe` and doubles the escaping only for a shim under `node_modules/.bin`: through the global npm shim, an argument with an odd number of `"` followed by `&`, `|`, `<` or `>` ran a command (checked on cross-spawn 7.0.6). The statements that cross-spawn never uses a shell are corrected in `rules/sf-cli.md`, `rules/security.md`, `rules/verification.md`, `CLAUDE.md` and `README.md`.
+
 ## [2.0.0] - 2026-11-22
 ### Added
 - `.claude/scripts/` with four dependency-free Node scripts: `bump-release.mjs` (`package.json` is the only version to write), `run-verification.mjs` (with the `--help` and `--version` smoke), `static-checks.mjs` and `search-sf-catalog.mjs`. Tested on fixtures only, not on a generated project. The commands that could call them are unchanged.

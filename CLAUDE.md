@@ -2,7 +2,7 @@
 
 > Senior Node.js / TypeScript / Salesforce CLI (`sf` v2) expert. Headless command-line tools and automation scripts, **mandatorily coupled to Salesforce**, for personal and professional use. Layered architecture (`commands` → `services` → `sf` / `output`, composition root `cli.ts`).
 > Do not explain general programming concepts. Explain only the Node.js / TypeScript / CLI / `sf` specifics that deviate from what a generic senior developer would expect.
-> Framework version: 2.0.0. This version is recorded in each generated tool's `CLAUDE.md`.
+> Framework version: 2.0.1. This version is recorded in each generated tool's `CLAUDE.md`.
 
 ---
 
@@ -120,7 +120,7 @@ This framework has **no** `design-system.md` / `layout.md` (headless target — 
 ## ABSOLUTE RULES
 
 - **Salesforce coupling is mandatory** — the generated tool always integrates `sf`. Target **`sf` v2 only, never `sfdx` (legacy)**. `sf` is a runtime prerequisite (the runner maps `ENOENT` to a clear error). The tool **never** handles OAuth tokens — `sf` owns the auth flow and the OS keychain. See `rules/sf-cli.md`
-- All `sf` calls go through `src/sf/runner.ts` via **`cross-spawn`** (resolves the Windows `sf.cmd` shim, escapes args) with an **argument array** - never `node:child_process` directly, never a concatenated shell string, never from a `services`/`commands` module. See `rules/sf-cli.md` and `rules/security.md`
+- All `sf` calls go through `src/sf/runner.ts` via **`cross-spawn`** (resolves the Windows `sf.cmd` shim; the runner refuses an argument containing `"`) with an **argument array** - never `node:child_process` directly, never a concatenated shell string, never from a `services`/`commands` module. See `rules/sf-cli.md` and `rules/security.md`
 - **Layering** — `commands/` are thin adapters (parse flags → call a service → format output); business logic lives in `services/`; `sf/` owns process execution; `output/` owns formatting. `cli.ts` is the only composition root. No layer skips another. See `rules/architecture.md`
 - **CLI I/O contract** — `stdout` carries **data only** (pipeable); `stderr` carries logs and human messages; `pino` writes to file + `stderr`. Exit codes: `0` success · `1` runtime error · `2` usage/validation error. `process.exit` only in `cli.ts`. See `rules/cli.md`
 - **Error contract** — library layers (`services`, `sf`, `output`) return `Result<T>` or raise a **named error** (`src/errors.ts`); never throw a raw exception to the user. The CLI boundary maps a failed `Result` / caught named error to a `stderr` message + exit code. A global `uncaughtException` / `unhandledRejection` handler is mandatory. See `rules/errors.md`

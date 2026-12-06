@@ -22,12 +22,12 @@ The tool shells out to the user's `sf` binary with `--json` and parses the envel
 - `sf` is a **runtime prerequisite**; if absent → a clear error (the runner maps `ENOENT`). Documented in the README, never a hard npm dependency of the tool.
 - **Resolve `sf` cross-OS via `SF_CLI_PATH` env / the config `sfPath` key (no platform branch).** The composition root injects the resolver: `SF_CLI_PATH` wins, then `config.sfPath`, else the bare command `sf` from `PATH`. This covers non-standard installs (the standalone installer's bundled binary, custom paths) on every OS without an `if (win32)`. See `@rules/config.md`.
 - **Install (cross-OS, documented in the README, not imposed)**: the official `sf` installer bundles its own Node; `npm install -g @salesforce/cli` also works on the system Node. Either way the tool only needs `sf` reachable (PATH or `SF_CLI_PATH`).
-- **Use `cross-spawn`, not `node:child_process`.** On Windows the `sf` binary is a `sf.cmd` shim; a bare `child_process.spawn("sf", …, { shell: false })` fails with `ENOENT` (Node's security fix blocks running a `.cmd` without a shell). `cross-spawn` resolves the shim and **escapes arguments correctly** — it keeps the "argument array, no injectable shell" guarantee on every OS. Add `cross-spawn ^7.0.6` (dependency) + `@types/cross-spawn ^6.0.6` (dev) — see `@rules/config.md`. `esModuleInterop` is on, so the default import works.
+- **Use `cross-spawn`, not `node:child_process`.** On Windows the `sf` binary is a `sf.cmd` shim; a bare `child_process.spawn("sf", …, { shell: false })` fails with `ENOENT` (Node's security fix blocks running a `.cmd` without a shell). `cross-spawn` resolves the shim and runs it through `cmd.exe /d /s /c` with each argument quoted and escaped, but it doubles the escaping only for a shim under `node_modules/.bin`. The global npm shim (`%AppData%\npm\sf.cmd`) hands `%*` to a second `cmd.exe` parse, so an argument with an odd number of `"` followed by `&`, `|`, `<` or `>` runs a command (checked on cross-spawn 7.0.6, 2026-12-06). The runner therefore refuses any argument that contains `"`. Add `cross-spawn ^7.0.6` (dependency) + `@types/cross-spawn ^6.0.6` (dev), see `@rules/config.md`. `esModuleInterop` is on, so the default import works.
 
 ## Runner — `src/sf/runner.ts`
 
 ```ts
-import spawn from "cross-spawn";          // resolves the Windows sf.cmd shim, escapes args — no injectable shell
+import spawn from "cross-spawn";          // resolves the Windows sf.cmd shim (run through cmd.exe: see the guard in run())
 import { mkdtemp, writeFile, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -58,6 +58,8 @@ export class SfRunner {
 
   /** Run `sf <args> --json`. args is an ARRAY — never a concatenated shell string (security). */
   async run<T>(args: string[]): Promise<Result<T>> {
+    // Windows: cmd.exe re-parses a global npm sf.cmd, where a " in an argument breaks out of its quotes.
+    if (args.some((a) => a.includes('"'))) return this.fail("Le caractère \" n'est pas accepté dans une valeur transmise à sf.");
     if (this.overflows(args)) {   // guard BEFORE spawning: a too-long line dies in cmd.exe with an opaque message
       return this.fail(
         "Commande sf trop longue pour la ligne de commande Windows (~8191 caractères). Passez l'argument volumineux (ex. SOQL) via un fichier, ou réduisez-le.",
@@ -65,7 +67,7 @@ export class SfRunner {
       );
     }
     return new Promise((resolve) => {
-      const child = spawn(this.resolveBin(), [...args, "--json"]);   // cross-spawn — args array, no injectable shell
+      const child = spawn(this.resolveBin(), [...args, "--json"]);   // cross-spawn, args array
       let out = "", err = "";
       child.stdout?.on("data", (d) => (out += d));       // cross-spawn types streams as nullable
       child.stderr?.on("data", (d) => (err += d));
@@ -117,7 +119,7 @@ export class SfRunner {
 }
 ```
 
-- `spawn(bin, [...args, "--json"])` via **`cross-spawn`** — argument array, no shell (cross-spawn never spawns through a shell, so there is no injectable command line). User values (alias, SOQL, paths) are **separate array elements**, never spliced into a string. This is the command-injection guard (`@rules/security.md`).
+- `spawn(bin, [...args, "--json"])` via **`cross-spawn`**: argument array. On Windows cross-spawn runs the `.cmd` shim through `cmd.exe`, so `run()` first refuses any argument that contains `"`, the only character that breaks out of a quoted argument through the global npm shim. User values (alias, SOQL, paths) are **separate array elements**, never spliced into a string; SOQL string literals use single quotes. Together this is the command-injection guard (`@rules/security.md`).
 - The runner returns `Result<T>` (`@rules/errors.md`) — never throws across a layer. The command boundary maps a failed `Result` to a `stderr` message + a non-zero exit code (`@rules/cli.md`); the `sf` runner itself never calls `process.exit`.
 - Parse **defensively**: `sf` field names vary across CLI versions. Read the `status` / `result` envelope, guard missing fields, and verify the actual shape at generation time against the installed `sf`.
 - Map a non-zero `status` / `ENOENT` / unparseable output to a `Result` error. Named errors (`SfCliNotFoundError`, `SfCommandError`) live in `src/errors.ts` for the cases a service wants to raise instead of returning (`@rules/errors.md`).
@@ -187,7 +189,7 @@ export class SfHelpers {
   }
 
   /** sf config set target-org=<alias> — auth-orgs.md §4. `sf config set` uses key=value: the alias stays a
-   *  single argv element (cross-spawn, no shell → no injection), it is not spliced into a command string. */
+   *  single argv element (cross-spawn args array, `"` refused by `run()`), it is not spliced into a command string. */
   setDefaultOrg(alias: string): Promise<Result<void>> {
     return this.runner.run<void>(["config", "set", `target-org=${alias}`]);
   }
@@ -245,6 +247,7 @@ Both modes use the same `SfRunner` and the same `Result<T>` contract.
 ## Anti-patterns — what NOT to do
 
 - **Do not** build the `sf` command as a concatenated string or use `shell: true` with interpolated input — pass an args array via `cross-spawn`.
+- **Do not** remove the `"` guard of `run()` or call `spawn` outside `run()`: cross-spawn escapes a global npm `sf.cmd` only once.
 - **Do not** call `node:child_process.spawn("sf", …)` directly — on Windows it fails to resolve the `sf.cmd` shim (`ENOENT`). Use `cross-spawn`.
 - **Do not** spawn `sf` from a `services/` or `commands/` module — the runner lives in `src/sf/runner.ts` and is the only spawner; other layers call it.
 - **Do not** read, store, or log an org token — `sf` owns tokens; the tool stores at most a non-secret alias.

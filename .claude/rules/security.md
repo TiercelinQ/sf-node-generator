@@ -5,8 +5,8 @@
 ## 1. Process execution — the `sf` runner only
 
 - **Every `sf` (and any external-CLI) invocation spawns with an argument ARRAY via `cross-spawn`, from `src/sf/runner.ts` only.** No other module spawns a process (`@rules/architecture.md`, `@rules/sf-cli.md`).
-- **Never `node:child_process.spawn("sf", …)` directly.** On Windows the binary is a `sf.cmd` shim; a bare spawn fails with `ENOENT` (Node's security fix blocks running a `.cmd` without a shell). `cross-spawn` resolves the shim **and escapes arguments** on every OS.
-- **Never `shell: true` with interpolated input, never a concatenated command string.** `cross-spawn` never spawns through a shell, so there is no injectable command line.
+- **Never `node:child_process.spawn("sf", …)` directly.** On Windows the binary is a `sf.cmd` shim; a bare spawn fails with `ENOENT` (Node's security fix blocks running a `.cmd` without a shell). `cross-spawn` resolves the shim **and escapes arguments**, but a global npm `sf.cmd` only once (next point).
+- **Never `shell: true` with interpolated input, never a concatenated command string.** On Windows `cross-spawn` runs a `.cmd` shim through `cmd.exe`; through the global npm `sf.cmd`, an argument with an odd number of `"` followed by `&`, `|`, `<` or `>` runs a command, so the runner refuses any argument that contains `"` (`@rules/sf-cli.md`).
 - **User-provided values (org alias, SOQL, file paths, flag values) are separate array elements** — never spliced into a string. This is the command-injection guard.
 
 ```ts

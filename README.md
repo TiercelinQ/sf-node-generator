@@ -146,7 +146,7 @@ Every generated tool carries a SemVer version and a changelog at `docs/release/C
 
 Coupling is **mandatory** - every generated tool integrates the `sf` v2 CLI (never `sfdx` legacy):
 
-- All `sf` calls go through `src/sf/runner.ts` via **`cross-spawn`** with an argument array (resolves the Windows `sf.cmd` shim, no injectable shell).
+- All `sf` calls go through `src/sf/runner.ts` via **`cross-spawn`** with an argument array (resolves the Windows `sf.cmd` shim; the runner refuses an argument containing `"`).
 - The tool **never handles OAuth tokens** - `sf` owns the auth flow and the OS keychain; the tool stores at most a non-secret org alias.
 - The binary is resolved cross-OS via `SF_CLI_PATH` / the `sfPath` config (no platform branch); `ENOENT` maps to a clear "sf not found" error.
 - Every `sf` command/flag is verified against `.claude/sf-cli-reference/` (loaded by section) - never invented from memory.

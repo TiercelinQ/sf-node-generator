@@ -1,19 +1,22 @@
 ---
 name: sf-node-load-project
 description: Load an existing sf-node CLI project (Phase 5 complete) from its specs, README, and source — bring the generator rules to bear on already-delivered code. Invoke from the target project root.
-model: sonnet
+model: claude-sonnet-5-5
 effort: low
 ---
 
 # /sf-node-load-project — Load an existing project
 
 ## Role
+
 Onboarding analyst — take charge of a delivered CLI codebase under the generator rules.
 
 ## Goal
+
 Understand the tool's layered structure and confirm the rules apply to any later change.
 
 ## Deliverable
+
 A one-block confirmation (in the user's language) of the loaded project.
 
 ---
@@ -47,6 +50,4 @@ Specs : [docs/specs present: yes/no]
 
 Generator rules applied. Ready for: add-feature | fix-issue | refactor-code | run-tests | trace-feature.
 
-5b. **Changelog / versioning check (retroactive init).** Look for `docs/release/CHANGELOG.md`. If **present**, read the top released version and count the `## [Unreleased]` entries for the confirmation block. If **absent** (tool predates the versioning system), propose **once**, right after the confirmation block: initialize it with `/sf-node-release`'s format via a seed — read the current version from `package.json` `"version"` (the canonical source; `src/config.ts` `APP_VERSION` is derived from it), create `docs/release/CHANGELOG.md` (create `docs/release/`) with the Keep a Changelog preamble, an empty `## [Unreleased]`, and a `## [<current-version>] - <YYYY-MM-DD>` block noting the baseline (`### Added` / `- Baseline (changelog started).`). Proposed, not imposed; if the user declines, do not re-propose (only on explicit request). Follow `@rules/versioning.md` for the shape.
-6. Read and apply all rules to any later change (not auto-imported — read them before touching code): `CLAUDE.md`, @rules/architecture.md · @rules/cli.md · @rules/errors.md · @rules/config.md · @rules/security.md · @rules/sf-cli.md · @rules/output.md · @rules/logging.md · @rules/sfdx-project.md (if coupling = sfdx-project) · @rules/tests.md (if tests present) · @rules/versioning.md · @rules/verification.md · @rules/readme.md.
-7. Any structural, layering, or security deviation detected between the code and the rules (or vs `docs/specs/04-architect.md`): report it, do not fix without a request (hand off to `/sf-node-fix-issue` or `/sf-node-refactor-code`).
+5b. **Changelog / versioning check (retroactive init).** Look for `docs/release/CHANGELOG.md`. If **present**, read the top released version and count the `## [Unreleased]` entries for the confirmation block. If **absent** (tool predates the versioning system), propose **once**, right after the confirmation block: initialize it with `/sf-node-release`'s format via a seed — read the current version from `package.json` `"version"` (the canonical source; `src/config.ts` `APP_VERSION` is derived from it), create `docs/release/CHANGELOG.md` (create `docs/release/`) with the Keep a Changelog preamble, an empty `## [Unreleased]`, and a `## [<current-version>] - <YYYY-MM-DD>` block noting the baseline (`### Added` / `- Baseline (changelog started).`). Proposed, not imposed; if the user declines, do not re-propose (only on explicit request). Follow `@rules/versioning.md` for the shape. 6. Read and apply all rules to any later change (not auto-imported — read them before touching code): `CLAUDE.md`, @rules/architecture.md · @rules/cli.md · @rules/errors.md · @rules/config.md · @rules/security.md · @rules/sf-cli.md · @rules/output.md · @rules/logging.md · @rules/sfdx-project.md (if coupling = sfdx-project) · @rules/tests.md (if tests present) · @rules/versioning.md · @rules/verification.md · @rules/readme.md. 7. Any structural, layering, or security deviation detected between the code and the rules (or vs `docs/specs/04-architect.md`): report it, do not fix without a request (hand off to `/sf-node-fix-issue` or `/sf-node-refactor-code`).

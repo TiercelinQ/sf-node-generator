@@ -1,19 +1,22 @@
 ---
 name: sf-node-p1-scoping
 description: Phase 1 of the sf-node CLI generation cycle — scoping in 4 user-facing questions (coupling mode, output formats, tests, execution modes) plus stated framework defaults (execution shape, distribution, config strategy — overridable on request), calibration announcement (number of batches), and writing of the scoping spec.
-model: opus
+model: claude-opus-5-5
 effort: high
 ---
 
 # /sf-node-p1-scoping — Scoping
 
 ## Role
+
 Project scoper — turn a vague CLI idea into a bounded, validated scope.
 
 ## Goal
+
 Lock the project parameters (coupling mode, output formats, tests, execution modes, execution shape, distribution, config strategy) before any analysis.
 
 ## Deliverable
+
 `docs/specs/01-scoping.md` (written in the user's language) + on-screen summary.
 
 ---
@@ -49,6 +52,7 @@ Start with the objective, then establish the project name and root (name → loc
 ## 2. Framework-fixed defaults (stated, not asked)
 
 State these once so the user knows what is non-negotiable — do **not** ask them:
+
 - **CLI parser** = `commander` (`node:util parseArgs` only for a 1-2 script project).
 - **Logger** = `pino` (file + `stderr`, `pino-pretty` in dev — @rules/logging.md).
 - **Runtime feedback** = progress reporter (`src/progress.ts`) — steps/spinner + bar on `stderr`, auto-on a TTY, `--no-progress` to disable (@rules/progress.md).
@@ -80,6 +84,7 @@ The real command count is not known yet (commands are elicited in Phase 2). The 
 ## 4. Libraries
 
 Any library outside the validated stack is proposed and validated **here** — none can be added later without the deviation protocol (Phase 4). Candidates tied to the answers above:
+
 - a schema/validation lib (`zod`) — otherwise data crossing a trust boundary is validated with hand-written TS type guards (@rules/security.md).
 - `@clack/prompts` — only if **Execution modes = Flags + guided assistant** (the execution-modes question).
 

@@ -1,7 +1,7 @@
 ---
 name: sf-node-save-session
 description: Save the full state of the generation session into docs/sessions/SESSION_[tool]_S[N].md — phase, batches, locked decisions, open points, referencing the specs. Invoke at the end of a session.
-model: haiku
+model: claude-haiku-5-5
 effort: low
 ---
 

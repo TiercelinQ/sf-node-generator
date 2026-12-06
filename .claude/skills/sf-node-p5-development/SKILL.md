@@ -1,7 +1,7 @@
 ---
 name: sf-node-p5-development
 description: Phase 5 of the sf-node generation cycle — development and batch delivery, files written directly to disk, executable verification (install/typecheck/lint/build/smoke), final README + CLAUDE.md + .claude/settings.json.
-model: sonnet
+model: claude-sonnet-5-5
 effort: medium
 ---
 

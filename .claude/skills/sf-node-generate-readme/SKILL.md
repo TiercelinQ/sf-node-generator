@@ -1,19 +1,22 @@
 ---
 name: sf-node-generate-readme
 description: Analyze the specs and source of an existing sf-node CLI project and generate its README.md (objective, commands, stack, tree, config keys, Salesforce prerequisite, output formats, install & run). Invoke from the target project root.
-model: sonnet
+model: claude-sonnet-5-5
 effort: low
 ---
 
 # /sf-node-generate-readme — Generate the README.md
 
 ## Role
+
 Technical writer — produce an accurate tool README from specs + code.
 
 ## Goal
+
 Write a README that reflects what was actually built.
 
 ## Deliverable
+
 `README.md` at the project root (full regeneration — the README is derived, hand edits are not preserved).
 
 ---
@@ -34,12 +37,15 @@ Use the native Claude Code tools (no shell — Windows-compatible):
 # [TOOL_NAME] — v[VERSION]
 
 ## Objective
+
 [Inferred from docs/specs, config.ts and the structure — 2 sentences max]
 
 ## Commands
+
 [Per command group → subcommand: purpose · args / flags · exit codes (0 success · 1 runtime · 2 usage/validation). Inferred from src/commands/ + src/cli.ts]
 
 ## Stack & dependencies
+
 - OS: cross-OS (Windows-first) · Runtime: Node.js 24 LTS+ · ESM · TypeScript strict · CLI parser: commander
 - Salesforce CLI: sf v2 (mandatory) · Coupling mode: [standalone | sfdx-project]
 - Logging: pino (file + stderr) · Output: [json · csv · xlsx · table — inferred from src/output/]
@@ -47,29 +53,36 @@ Use the native Claude Code tools (no shell — Windows-compatible):
 - Runtime dependencies: [inferred from package.json]
 
 ## File tree
+
 [Actual src/ tree with the role of each file — cli.ts · services/ · sf/ · commands/ · prompts/ (if present) · output/ · shared config/logger/types/errors]
 
 ## Configuration
+
 [Config keys resolved through the cascade defaults < .env < CLI flags: the .env variables (.env.example) and the CLI flags that override them. Non-secret only — secrets stay in the sf OS keychain.]
 
 ## Salesforce prerequisite
+
 The `sf` v2 CLI is **required** — coupling is mandatory. Install it and make it reachable: on the PATH, or point the tool at the binary via the `SF_CLI_PATH` environment variable (`sfPath` config). Cross-OS install via the official standalone installer (ships its own Node, avoids the npm `.cmd` shim) — Windows / macOS / Linux. Coupling mode: **[standalone | sfdx-project]** — standalone: any org authenticated through `sf`; sfdx-project: run from inside an SFDX project folder (`sfdx-project.json` read, `.forceignore` respected). The tool never handles OAuth tokens — `sf` owns the auth flow and the OS keychain.
 
 ## Output formats
+
 Emitted formats: [json · csv · xlsx · table]. xlsx is written to a file only. stdout carries data (pipeable); stderr carries logs and human messages.
 
 ## Execution modes
+
 [Flags mode: one command with its arguments, or several command lines one after the other (scripts, cron, CI). Only if `src/prompts/` exists, add the guided assistant: run the tool with no argument in a terminal, or a command with some values missing, and answer the questions; `--yes` skips the confirmations; each flow also takes `--only` / `--skip` (and `--dry-run` when it has a dry-run step); the assistant prints the equivalent command line at the end. Outside a terminal no question is ever asked and a missing required value exits with code 2. Inferred from src/prompts/ + src/commands/.]
 
 ## Install & run
+
 npm install
-npm run build            # tsup — produces dist/cli.js
-node dist/cli.js --help  # usage
+npm run build # tsup — produces dist/cli.js
+node dist/cli.js --help # usage
 node dist/cli.js <command> [flags]
 
 Scheduling (unattended runs): Windows Task Scheduler or cron — invoke `node dist/cli.js <command>` with the required flags (the guided assistant never runs outside a terminal); data on stdout, logs on stderr.
 
 ## Tests
+
 [Section included only if test/ detected]
 npm test
 ```

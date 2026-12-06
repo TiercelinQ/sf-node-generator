@@ -1,19 +1,22 @@
 ---
 name: sf-node-p2-featuring
 description: Phase 2 of the sf-node CLI generation cycle — command elicitation, MoSCoW prioritization, v1.0 scope, calibration confirmed here, blocking validation before Phase 3, written to the featuring spec.
-model: opus
+model: claude-opus-5-5
 effort: high
 ---
 
 # /sf-node-p2-featuring — Requirements analysis
 
 ## Role
+
 Requirements analyst — elicit the tool's commands, prioritize them (MoSCoW), and bound the v1.0 scope.
 
 ## Goal
+
 Produce a prioritized command list, set the v1.0 perimeter, confirm the calibration, and get explicit sign-off before any interface work.
 
 ## Deliverable
+
 `docs/specs/02-featuring.md` (written in the user's language) + on-screen sheet.
 
 ---
@@ -35,6 +38,7 @@ The tool name was already chosen in Phase 1 (it named the project folder). **By 
 A **command** is a unit of work exposed on the CLI surface (`org list`, `data export`, `deploy`, `apex run`…). From the objective, propose a base set of candidate commands. Then loop, asking as free-form text: "Other commands to add? (free description, or 'done')". Maintain the running candidate list; stop when the user signals no more ideas.
 
 > The **starter scaffold** already ships baseline commands — present them as included, and elicit only the commands built on top:
+>
 > - the **`org` group** (`list` / `use` / `login` / `logout`) + the **`data query` / `data export`** command (@rules/sf-cli.md) in every tool;
 > - the **`deploy` / `retrieve`** group additionally when the coupling mode is `sfdx-project` (@rules/sfdx-project.md).
 
@@ -74,12 +78,13 @@ Produce the sheet (in the user's language):
 **Commands by priority (MoSCoW)**
 | Priority | Command | v1.0 |
 | -------- | ------- | ---- |
-| Must     | …       | ✓    |
-| Should   | …       | ✓    |
-| Could    | …       | —    |
-| Won't    | …       | —    |
+| Must | … | ✓ |
+| Should | … | ✓ |
+| Could | … | — |
+| Won't | … | — |
 
 **v1.0 perimeter**
+
 - Included (Must + Should): [list]
 - Deferred — Could (possible in a later version): [list]
 - Dropped — Won't (out of scope, deliberate): [list]
@@ -87,11 +92,12 @@ Produce the sheet (in the user's language):
 **Execution flows** (only if the guided assistant is enabled; otherwise write `Not applicable (Flags only)`)
 | Flow command | Ordered steps | Step selection | Repeat | Dry run |
 | ------------ | ------------- | -------------- | ------ | ------- |
-| …            | …             | [all or some / always all] | [Yes / No] | [Yes / No] |
+| … | … | [all or some / always all] | [Yes / No] | [Yes / No] |
 
 Write `None` when the assistant is enabled but no command is a flow.
 
 **Technical constraints**
+
 - Runtime: Node 24+ · TypeScript strict · ESM · `commander` · `pino` · `tsup`/`tsx`
 - Coupling mode: [standalone | sfdx-project] (+ SFDX project path if sfdx-project) — `sf` v2, mandatory
 - Output formats: [Phase 1 selection] (default `--format`: [value])
@@ -103,6 +109,7 @@ Write `None` when the assistant is enabled but no command is a flow.
 - Validated libraries: [Phase 1 list]
 
 **Calibration (confirmed here, from the v1.0 command count)**
+
 - v1.0 commands counted: [N] · size: [Small | Medium / Large] · batches: [N] (incl. 1 test batch if enabled)
 
 Apply the CALIBRATION table in `CLAUDE.md` (canonical source). **The calibration is confirmed here, from the v1.0 command count, and locked upon validation** (it refines the provisional announcement of Phase 1). Count only the included v1.0 commands (deferred/dropped excluded); the starter `org` group + `data` command (and the `deploy`/`retrieve` group in `sfdx-project` mode) are part of the scaffold, so count them. Record it in the spec — it fixes the Phase 5 batch split. With the guided assistant enabled, the `src/prompts/` files and each flow service are part of the file count (they ship with the commands batch, no dedicated batch).
@@ -110,8 +117,8 @@ Apply the CALIBRATION table in `CLAUDE.md` (canonical source). **The calibration
 End with:
 
 → Validation required before Phase 3.
-  Confirm the commands / MoSCoW / v1.0 perimeter, or list the adjustments.
-  (The calibration follows from the validated count — not a separate confirmation.)
+Confirm the commands / MoSCoW / v1.0 perimeter, or list the adjustments.
+(The calibration follows from the validated count — not a separate confirmation.)
 
 **Blocking rule**: do not move to Phase 3 until validation is explicit. If partial validation: list the open points, block until full resolution.
 

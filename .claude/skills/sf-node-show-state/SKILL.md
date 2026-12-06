@@ -2,7 +2,7 @@
 name: sf-node-show-state
 description: Show the current state of the generation project — phase, batch, next action, locked decisions, open points.
 model: claude-haiku-5-5
-effort: low
+effort: high
 ---
 
 # /sf-node-show-state — Current state

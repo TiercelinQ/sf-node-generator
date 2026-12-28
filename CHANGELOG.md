@@ -4,6 +4,10 @@ All notable changes to this generator are documented in this file.
 The format is based on Keep a Changelog, and this project adheres to Semantic Versioning.
 (This is the changelog of the **generator** itself, distinct from the `docs/release/CHANGELOG.md` of each generated tool.)
 
+## [2.0.2] - 2026-12-28
+### Security
+- Delivered `.claude/settings.json` (`sf-node-p5-development`): the allow list has `Bash(sf * --help)` instead of `Bash(sf:*)`, the rule python ships since its 3.4.1. In a delivered tool, reading the help of an `sf` command stays allowed and every other `sf` command run through the Bash tool now asks for confirmation.
+
 ## [2.0.1] - 2026-12-06
 ### Security
 - `sf` runner (`rules/sf-cli.md`): `run()` refuses any argument that contains `"`. On Windows `cross-spawn` runs the `sf.cmd` shim through `cmd.exe` and doubles the escaping only for a shim under `node_modules/.bin`: through the global npm shim, an argument with an odd number of `"` followed by `&`, `|`, `<` or `>` ran a command (checked on cross-spawn 7.0.6). The statements that cross-spawn never uses a shell are corrected in `rules/sf-cli.md`, `rules/security.md`, `rules/verification.md`, `CLAUDE.md` and `README.md`.

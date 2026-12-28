@@ -49,7 +49,7 @@ sf-node/
     │   ├── sf-node-show-state/     # État courant du projet
     │   ├── sf-node-show-contract/  # Arborescence du contrat validé
     │   └── sf-node-save-memory/    # Persiste dans la mémoire native Claude Code
-    ├── settings.json         # Permissions d'exécution (npm, npx, node, tsx, sf) + garde-fous deny (.env, secrets)
+    ├── settings.json         # Permissions d'exécution (npm, npx, node, tsx, aide de sf) + garde-fous deny (.env, secrets)
     └── settings.local.json   # Overrides locaux (non versionné)
 ```
 

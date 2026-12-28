@@ -5,7 +5,7 @@
       "Bash(npx:*)",
       "Bash(node:*)",
       "Bash(tsx:*)",
-      "Bash(sf:*)",
+      "Bash(sf * --help)",
       "Read",
       "Write",
       "Edit"

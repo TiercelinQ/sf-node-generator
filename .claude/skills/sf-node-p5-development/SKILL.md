@@ -77,7 +77,7 @@ Apply `@rules/verification.md` — both the executable commands (§A, blocking w
 
   ## Origin
 
-  Framework: sf-node v2.0.2
+  Framework: sf-node v2.0.3
 
   ## Business context
 
@@ -95,7 +95,7 @@ Apply `@rules/verification.md` — both the executable commands (§A, blocking w
   - Publish a version: `/sf-node-release` (turns the accumulated `[Unreleased]` changelog into a dated version and raises the version number)
   ```
 
-  `[nom-outil]` = the tool name (`APP_NAME`). The version here is the **framework** version declared at the top of the framework `CLAUDE.md` (currently 2.0.2), not the tool's own version (which starts at 1.0.0 in `package.json` / `docs/release/CHANGELOG.md`). Replace the `Deviations` list with every deviation validated via the Phase 4/5 deviation protocol (`- [deviation] — reason: [justification]`); if none, keep `- None`.
+  `[nom-outil]` = the tool name (`APP_NAME`). The version here is the **framework** version declared at the top of the framework `CLAUDE.md` (currently 2.0.3), not the tool's own version (which starts at 1.0.0 in `package.json` / `docs/release/CHANGELOG.md`). Replace the `Deviations` list with every deviation validated via the Phase 4/5 deviation protocol (`- [deviation] — reason: [justification]`); if none, keep `- None`.
 
 - **`.claude/settings.json`** at the generated project root so the tool stays self-enforced in later maintenance sessions:
 
@@ -103,9 +103,12 @@ Apply `@rules/verification.md` — both the executable commands (§A, blocking w
   {
     "permissions": {
       "allow": [
-        "Bash(npm:*)",
-        "Bash(npx:*)",
-        "Bash(node:*)",
+        "Bash(npm run lint:*)",
+        "Bash(npm run typecheck:*)",
+        "Bash(npm run build:*)",
+        "Bash(npm test:*)",
+        "Bash(node dist/cli.js --help)",
+        "Bash(node dist/cli.js --version)",
         "Bash(sf * --help)",
         "Read",
         "Write",
@@ -131,7 +134,7 @@ Apply `@rules/verification.md` — both the executable commands (§A, blocking w
   }
   ```
 
-  The `Stop` hook runs the fast static check (`npm run lint`) at the end of each turn; `Bash(sf * --help)` lets a maintenance session verify flags with `sf <command> --help` (every other `sf` command asks for confirmation, keep it so). Note in the README that the user can tune or remove the hook.
+  The `Stop` hook runs the fast static check (`npm run lint`) at the end of each turn; `Bash(sf * --help)` lets a maintenance session verify flags with `sf <command> --help` (every other `sf` command asks for confirmation, keep it so). `npm run dev` and `node dist/cli.js` without `--help` or `--version` can reach a real org: they ask for confirmation too, never add them to the allow list. Note in the README that the user can tune or remove the hook.
 
   **Deny anchoring (deliberate):** no deny pattern may ever match `docs/release/CHANGELOG.md` (written at delivery and by the maintenance/release skills). A build-output deny whose folder name could collide with it (e.g. `release/`) is **anchored to the project root** — `Write(release/**)`, never the unanchored `Write(**/release/**)`. Keep this anchoring when adding deny patterns.
 

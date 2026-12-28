@@ -4,6 +4,10 @@ All notable changes to this generator are documented in this file.
 The format is based on Keep a Changelog, and this project adheres to Semantic Versioning.
 (This is the changelog of the **generator** itself, distinct from the `docs/release/CHANGELOG.md` of each generated tool.)
 
+## [2.0.3] - 2026-12-28
+### Changed
+- Delivered `.claude/settings.json` (`sf-node-p5-development`): `Bash(npm:*)`, `Bash(npx:*)` and `Bash(node:*)` are replaced by the checks the maintenance skills run: `npm run lint`, `npm run typecheck`, `npm run build` and `npm test`, plus `node dist/cli.js --help` and `node dist/cli.js --version`. In a delivered tool, `npm install`, `npm run dev`, any other `node dist/cli.js` command (it can reach a real org) and every direct `npx` command now ask for confirmation.
+
 ## [2.0.2] - 2026-12-28
 ### Security
 - Delivered `.claude/settings.json` (`sf-node-p5-development`): the allow list has `Bash(sf * --help)` instead of `Bash(sf:*)`, the rule python ships since its 3.4.1. In a delivered tool, reading the help of an `sf` command stays allowed and every other `sf` command run through the Bash tool now asks for confirmation.

@@ -101,7 +101,7 @@ config.ts · logger.ts · progress.ts · types.ts · errors.ts    ◀── impo
 ```
 
 - `project.ts` and `project-commands.ts` ship only in `sfdx-project` coupling mode (`@references/rules/sfdx-project.md`); in `standalone` mode `src/sf/` is `runner.ts` + `helpers.ts`.
-- `scripts/` exists only when the execution shape (Phase 3) includes standalone one-off scripts; `test/` only when tests were enabled in Phase 1.
+- `scripts/` exists only when the execution shape (Phase 1) includes standalone one-off scripts; `test/` only when tests were enabled in Phase 1.
 - `src/prompts/` (and the flow services in `src/services/`) exist only when Execution modes = `Flags + guided assistant`; with `Flags only`, no `@clack/prompts` dependency and no prompts file.
 
 ## `cli.ts` composition sequence (non-negotiable)

@@ -46,7 +46,7 @@ Read the actual error before touching code (command output, stack trace, the pin
 - `ENOENT` on spawn → `sf` not installed or not on PATH; point to the install + `SF_CLI_PATH` / `--sf-cli-path` (config `sfPath`). Confirm the runner uses `cross-spawn` (a bare `node:child_process.spawn` fails on the Windows `sf.cmd` shim).
 - Non-JSON / unreadable output → CLI version drift or a call missing `--json` (the runner appends it); verify the flags against the matching `sf-cli-reference/` section (`sf <cmd> --help`).
 - `status !== 0` in the envelope → read `message` / `name`, map it to a `Result` error (`kind: "error"`); the command surfaces it on stderr + exit 1; never throw across a layer.
-- An invented / misremembered flag → look it up in the catalog section; never guess. See `@references/rules/sf-cli.md`.
+- An invented / misremembered flag → look it up, never guess: `node "${CLAUDE_SKILL_DIR}/../../scripts/search-sf-catalog.mjs" "<command>" --flags <a,b>` returns only that entry and the status of each flag (exit 1 = command or flag absent: do not use it); if Node is not available or the script exits 4, open the catalog section. See `@references/rules/sf-cli.md`.
 - A Salesforce error in the envelope (an Apex exception, a DML `StatusCode` like `FIELD_CUSTOM_VALIDATION_EXCEPTION`, a `LimitException`, a compile error) → interpret it via `sf-cli-reference/apex-errors.md` to find the root cause (validation rule, missing FLS, SOQL-in-loop, mixed DML…) and craft a clear message (`@references/rules/errors.md`); keep the raw code in `detail`.
 
 ### 5. Security gap (`@references/rules/security.md` — never "acceptable for now")

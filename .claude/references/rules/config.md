@@ -140,7 +140,7 @@ LOG_LEVEL=info
 
 ## .gitignore
 
-Delivered at the project root in the last batch (`@references/rules/architecture.md` batch table · `/sf-node-p5-development`). Single source of truth for what stays out of the repo. Comments in English (the authoring language). The socle common to every stack + the sf-node runtime/build additions on top:
+Delivered at the project root by plan task T1 (`@references/rules/plan.md` § 5). Single source of truth for what stays out of the repo. Comments in English (the authoring language). The socle common to every stack + the sf-node runtime/build additions on top:
 
 ```gitignore
 # --- Dependencies, build & runtime -----------------------------------------

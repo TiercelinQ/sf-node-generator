@@ -6,11 +6,11 @@ Conditional — enabled if Phase 1 tests = `Yes`.
 
 If enabled:
 - Test setup mandatory in the architectural contract (Phase 4).
-- Dedicated extra batch in Phase 5 (Small: 4 batches · Medium/Large: 5 batches — `## CALIBRATION` in `CLAUDE.md`).
+- In the creation plan (`@references/rules/plan.md` § 5): `vitest`, the `"test"` script and the optional `vitest.config.ts` in T1, then a tests sub-task in T2, in T3 and in each feature task (the tests listed in its solution design entry).
 - Dev dependency added: `vitest`.
 
 If disabled:
-- No test files, no extra batch. Batch count unchanged (Small: 3 · Medium/Large: 4). `/sf-node-run-tests` never scaffolds a suite unasked.
+- No test files, no tests sub-task in the plan. `/sf-node-run-tests` never scaffolds a suite unasked.
 
 ---
 

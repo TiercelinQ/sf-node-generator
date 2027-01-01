@@ -31,7 +31,7 @@ The generated tool is a **headless Node.js/TypeScript CLI mandatorily coupled to
 - **Forbidden**: any CLI concern (no `commander`, no `process.exit`, no reading `process.argv`, no formatting). `sf/` is reusable outside a CLI context. Detail + the full runner: `@references/rules/sf-cli.md`.
 
 ### Output — `src/output/`
-- `index.ts` dispatches on the chosen format to `csv.ts` · `xlsx.ts` · `table.ts` (JSON is inline `JSON.stringify`), writing to an explicit destination (`stdout` | a file path). Every user-facing dataset goes through here — no ad-hoc `console.log(JSON.stringify(...))` in a command.
+- `index.ts` dispatches on the chosen format to `json.ts` · `csv.ts` · `xlsx.ts` · `table.ts`, writing to an explicit destination (`stdout` | a file path). Every user-facing dataset goes through here — no ad-hoc `console.log(JSON.stringify(...))` in a command.
 - **Forbidden**: any `sf`/business dependency. `output/` imports only `types` (the DTOs it renders). It is a pure presentation layer. Detail: `@references/rules/output.md`.
 
 ### Prompts - `src/prompts/` (guided assistant only)
@@ -75,7 +75,11 @@ config.ts · logger.ts · progress.ts · types.ts · errors.ts    ◀── impo
 ├── eslint.config.mjs · .prettierrc
 ├── .env.example  .gitignore
 ├── README.md · CLAUDE.md · .claude/settings.json
-├── docs/specs/             # 01-scoping … 04-architect
+├── docs/
+│   ├── release/CHANGELOG.md # canonical changelog - @references/rules/versioning.md
+│   ├── specs/              # 01-scoping … 05-solution-design (user's language)
+│   ├── plans/              # creation and maintenance plans - @references/rules/plan.md
+│   └── sessions/           # SESSION_<tool>_S0.md (Phase 5) and manual saves
 ├── src/
 │   ├── cli.ts              # bin entry: commander program, registers commands, maps Result→exit code
 │   ├── config.ts           # typed defaults + resolveConfig() — @references/rules/config.md
@@ -86,16 +90,17 @@ config.ts · logger.ts · progress.ts · types.ts · errors.ts    ◀── impo
 │   ├── sf/
 │   │   ├── runner.ts       # cross-spawn sf [...args,--json] → Result<T> — @references/rules/sf-cli.md
 │   │   ├── helpers.ts      # typed helpers (verified vs sf-cli-reference/) — @references/rules/sf-cli.md
-│   │   └── project.ts      # sfdx-project mode — @references/rules/sfdx-project.md
+│   │   ├── project.ts      # sfdx-project mode — @references/rules/sfdx-project.md
+│   │   └── project-commands.ts # sfdx-project mode: deploy / retrieve helpers - @references/rules/sfdx-project.md
 │   ├── services/           # <domain>.service.ts — business logic
 │   ├── commands/           # <group>.ts — thin adapters (starter: org.ts, data.ts)
 │   ├── prompts/            # guided assistant only: guard.ts + <group>.prompts.ts - @references/rules/cli.md
-│   └── output/             # index.ts (dispatch) + csv.ts + xlsx.ts + table.ts — @references/rules/output.md
+│   └── output/             # index.ts (dispatch) + json.ts + csv.ts + xlsx.ts + table.ts — @references/rules/output.md
 ├── scripts/                # standalone one-off scripts (if execution shape includes them)
 └── test/                   # vitest (if enabled), mirrors src/
 ```
 
-- `project.ts` ships only in `sfdx-project` coupling mode (`@references/rules/sfdx-project.md`); in `standalone` mode `src/sf/` is `runner.ts` + `helpers.ts`.
+- `project.ts` and `project-commands.ts` ship only in `sfdx-project` coupling mode (`@references/rules/sfdx-project.md`); in `standalone` mode `src/sf/` is `runner.ts` + `helpers.ts`.
 - `scripts/` exists only when the execution shape (Phase 3) includes standalone one-off scripts; `test/` only when tests were enabled in Phase 1.
 - `src/prompts/` (and the flow services in `src/services/`) exist only when Execution modes = `Flags + guided assistant`; with `Flags only`, no `@clack/prompts` dependency and no prompts file.
 
@@ -118,37 +123,9 @@ await program.parseAsync(process.argv);
 
 - The global handlers are installed **first** (before parsing) so a throw during a command never crashes silently or leaks a stack to stdout. Composition is unidirectional: `SfRunner` → `SfHelpers` → services → command groups. Full bootstrap (exit-code mapping, `exitOverride`, stdout/stderr discipline): `@references/rules/cli.md`.
 
-## Batch delivery
+## Delivery order
 
-Sizing is frozen after Phase 2 (`## CALIBRATION` in `CLAUDE.md`). The layered order ships the core (types/errors/config/`sf`/`output`) first, the business layers next, the composition root last.
-
-**Small project (3 batches):**
-
-| Batch | Content                                                                                                   |
-| ----- | --------------------------------------------------------------------------------------------------------- |
-| 1     | `src/types.ts` + `src/errors.ts` + `src/config.ts` + `src/sf/` (runner + helpers, `project.ts` if sfdx) + `src/output/` |
-| 2     | `src/services/` + `src/commands/` (starter `org.ts`, `data.ts`) + `src/prompts/` and the flow services (guided assistant only) |
-| 3     | `src/cli.ts` + `src/logger.ts` + `src/progress.ts` + root configs (`tsconfig.json`, `tsup.config.ts`, `eslint.config.mjs`, `.prettierrc`, `.env.example`, `.gitignore`) + `package.json` + README + `CLAUDE.md` + `.claude/settings.json` + install instructions |
-
-**Medium / Large project (4 batches):** split the business layers so each ships on its own (services are the core, commands wire them).
-
-| Batch | Content                                                                                                   |
-| ----- | --------------------------------------------------------------------------------------------------------- |
-| 1     | `src/types.ts` + `src/errors.ts` + `src/config.ts` + `src/sf/` + `src/output/`                            |
-| 2     | `src/services/` (+ the flow services, guided assistant only)                                               |
-| 3     | `src/commands/` (+ `src/prompts/`, guided assistant only)                                                  |
-| 4     | `src/cli.ts` + `src/logger.ts` + `src/progress.ts` + root configs + `package.json` + README + `CLAUDE.md` + `.claude/settings.json` + install instructions |
-
-> **Salesforce integration (mandatory)** — no dedicated batch. `src/sf/runner.ts` + `src/sf/helpers.ts` (the runner and the starter set of typed `sf`-command helpers) ship in **Batch 1** — they are the core the services build on. The starter CLI command group `commands/org.ts` (+ `data.ts`) and their thin services ship with the services/commands batch (Batch 2 Small · Batch 2-3 Medium/Large). The coupling mode (`standalone` | `sfdx-project`) and the `output/` formatters add files and push the size up. See `@references/rules/sf-cli.md` · `@references/rules/sfdx-project.md`.
-
-### Tests batch (only if Phase 1 tests = Yes)
-Add a final dedicated batch — `test/` (mirroring `src/`) + `vitest.config.ts` + dev dependencies (`vitest`) + the `"test"` script. → Small 4 batches / Medium-Large 5 batches. Patterns and coverage: `@references/rules/tests.md`.
-
-### Delivery format
-- Announcement: `Batch N/[total] — [content]`.
-- Files written directly to disk, complete and self-contained blocks.
-- Automatic chaining between batches without confirmation.
-- Last batch: install/run instructions (`npm install`, `npm run dev`, `npm run typecheck`, `npm run lint`, `npm run build`) + the `sf` v2 prerequisite note (`@references/rules/sf-cli.md`) + `README.md` at the root (`@references/rules/readme.md`).
+Phase 5 delivers the tree above through the creation plan, not by layer: T1 foundations, T2 tool core, T3 starter commands, one task for the `sfdx-project` option, then one task per feature end to end (DTOs and `sf` helper, service, prompts, command + registration, tests). Order, work-order anatomy and the place of each conditional file: `@references/rules/plan.md` § 5. Files are written directly to disk, complete and self-contained; tasks chain without confirmation.
 
 ## Anti-patterns — what NOT to do
 
@@ -187,4 +164,4 @@ Total deletion across all files: code, imports, a command/subcommand (its `.comm
 
 ## Integrity verification
 
-Detailed in `@references/rules/verification.md`. Key points: layer responsibilities respected (thin `commands/`, logic in `services/`, process execution in `sf/`, rendering in `output/`) with no layer skipped; unidirectional imports and no CLI concern (`commander`, `process.argv`, `process.exit`) below `commands/`; `Result<T>` flow and exit-code mapping held at the CLI boundary; `stdout`/`stderr` discipline respected; every command group registered in `cli.ts`; architectural contract (`docs/specs/04-architect.md`) respected. Run silently every batch; cross-file checks on the last batch.
+Detailed in `@references/rules/verification.md`. Key points: layer responsibilities respected (thin `commands/`, logic in `services/`, process execution in `sf/`, rendering in `output/`) with no layer skipped; unidirectional imports and no CLI concern (`commander`, `process.argv`, `process.exit`) below `commands/`; `Result<T>` flow and exit-code mapping held at the CLI boundary; `stdout`/`stderr` discipline respected; every command group registered in `cli.ts`; architectural contract (`docs/specs/04-architect.md`) respected. Run silently after every sub-task; cross-file checks at the end of the plan.

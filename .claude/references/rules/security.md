@@ -75,7 +75,7 @@ export function resolveWithin(baseDir: string, candidate: string): string {
 ## 5. Misc
 
 - **No `eval`, `new Function`, or `node:vm`** on any untrusted input (env, file contents, `sf` output, CLI args). No dynamic `import()` of a path built from user input.
-- **`npm audit`** is part of the last-batch install instructions (`@references/rules/architecture.md` batch delivery); keep dependencies on supported versions (`@references/rules/config.md`).
+- **`npm audit`** is part of the install instructions of the README (`@references/rules/readme.md`); keep dependencies on supported versions (`@references/rules/config.md`).
 - **`sf` is a documented runtime prerequisite**, not a bundled dependency; the README states the cross-OS install + the `SF_CLI_PATH` fallback and the coupling mode (`@references/rules/sf-cli.md`, `@references/rules/readme.md`).
 - `stdout` carries **data only** (pipeable); a diagnostic, a path, or an error detail never leaks into piped output — the human message goes to stderr, the detail to the log file (`@references/rules/cli.md`, `@references/rules/logging.md`).
 

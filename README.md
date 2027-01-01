@@ -13,14 +13,14 @@ Unified edition: the full generation pipeline **plus** post-delivery maintenance
 A structured prompt system that generates complete, production-ready Salesforce CLI tools through a 5-phase cycle, then maintains them:
 
 1. **Scoping** - 4 user-facing questions (coupling mode `standalone` org via `sf` / `sfdx-project` inside an SFDX folder, output formats, tests, execution modes: flags only or flags + guided assistant), each option with a plain-language consequence. Execution shape, distribution, and config strategy are stated framework defaults (overridable on request), not questions. No palette, no UI (headless).
-2. **Featuring** - command elicitation, MoSCoW prioritization, execution flows (multi-step commands, when the guided assistant is enabled), locked sizing.
+2. **Featuring** - command elicitation, MoSCoW prioritization, execution flows (multi-step commands, when the guided assistant is enabled).
 3. **Surfaces** - map each validated command onto its CLI surface (positional args, flags, input source, output format + destination, exit codes, and with the guided assistant the question table of each command and the `--only` / `--skip` / `--dry-run` flags of each flow).
-4. **Architecture** - full file tree, command registry (command to service to `sf` helper to formatter), `Result<T>` + named errors, config keys - locked before any code is written.
-5. **Development** - auto-chained batch delivery, executable verification (typecheck, lint, build, smoke `--help`).
+4. **Architecture** - full file tree, command registry (command to service to `sf` helper to formatter), `Result<T>` + named errors, config keys, solution design (tool-wide + one entry per feature) - locked before any code is written - then the creation plan, validated.
+5. **Development** - the plan executed task by task, to the letter, by the `sf-node-executor` agent (Sonnet), then the executable verification (typecheck, lint, build, smoke `--help`) and the delivery files.
 
-Each phase writes a spec in the user's language to `docs/specs/` (`01-scoping` ... `04-architect`); the contract is the source of truth.
+Each phase writes a spec in the user's language to `docs/specs/` (`01-scoping` ... `05-solution-design`); the contract and the solution design are the source of truth. Every plan (creation and maintenance) lives in `docs/plans/` as `NNN-<type>-<slug>.md` (`.claude/references/rules/plan.md`).
 
-**Maintenance commands**: `/sf-node-add-feature` (add a command, contract-compliant — explicit contract-diff validation before writing), `/sf-node-trace-feature` (trace behavior across the layers), `/sf-node-fix-issue` (root-cause debugging), `/sf-node-refactor-code` (validated, behavior-preserving), `/sf-node-release` (cut a SemVer release from the accumulated changelog), `/sf-node-run-tests` (executable verification). Plus `/sf-node-load-project` and `/sf-node-generate-readme` for existing tools.
+**Maintenance commands**: `/sf-node-add-feature` (add a command, contract-compliant - contract diff and design entry validated, then a plan run by the executor), `/sf-node-trace-feature` (trace behavior across the layers), `/sf-node-fix-issue` (root-cause debugging), `/sf-node-refactor-code` (validated, behavior-preserving), `/sf-node-release` (cut a SemVer release from the accumulated changelog), `/sf-node-run-tests` (executable verification). Plus `/sf-node-load-project` and `/sf-node-generate-readme` for existing tools.
 
 Every generated tool enforces the same layered architecture, the `Result<T>` + stdout/stderr + exit-code contract, the `cross-spawn` `sf` runner, and secret-safe handling (tokens stay in the `sf` OS keychain, never in a file).
 
@@ -82,11 +82,11 @@ Then in Claude Code:
 | --------------------------- | ------------------------------------------------------- |
 | `/sf-node-app`              | Start menu (4 entry points incl. maintenance)           |
 | `/sf-node-p1-scoping`       | Scoping - coupling mode, output, tests, execution        |
-| `/sf-node-p2-featuring`     | Featuring - command sheet + locked sizing                |
+| `/sf-node-p2-featuring`     | Featuring - command sheet                                |
 | `/sf-node-p3-surfaces`     | Surfaces - the CLI contract                     |
-| `/sf-node-p4-architect`     | Architect - locked architecture contract                 |
-| `/sf-node-p5-development`   | Auto-chained batch delivery                              |
-| `/sf-node-add-feature`      | Add a command to a shipped tool (contract diff first)    |
+| `/sf-node-p4-architect`     | Architect - locked contract + solution design, plan      |
+| `/sf-node-p5-development`   | Plan execution (executor agent) + delivery files         |
+| `/sf-node-add-feature`      | Add a command to a shipped tool (diff, design, plan)     |
 | `/sf-node-trace-feature`    | Trace a command across the layers                        |
 | `/sf-node-fix-issue`        | Fix a bug - decision tree, root cause                    |
 | `/sf-node-refactor-code`    | Refactor under explicit validation only                  |
@@ -109,9 +109,10 @@ mytool/
 ├── .env.example · .gitignore · README.md
 ├── CLAUDE.md                      # Tool identity (origin, business context, deviations)
 ├── .claude/settings.json          # Guardrails + Stop verification hook (self-enforced tool)
-├── docs/specs/                    # Generation specs (user's language): 01-scoping ... 04-architect
+├── docs/specs/                    # Generation specs (user's language): 01-scoping ... 05-solution-design
+├── docs/plans/                    # Creation and maintenance plans: NNN-<type>-<slug>.md
 ├── docs/release/CHANGELOG.md       # SemVer changelog (Keep a Changelog, English) - cut by /sf-node-release
-├── docs/sessions/SESSION_<Tool>_S0.md  # Delivery baseline session (auto, end of Phase 5)
+├── docs/sessions/SESSION_<Tool>_S0.md  # Phase 5 session (auto: living during Phase 5, frozen at delivery)
 └── src/
     ├── cli.ts                     # bin entry: commander program, exit-code mapping
     ├── config.ts · logger.ts · progress.ts · types.ts · errors.ts   # shared - importable by all layers
@@ -155,7 +156,7 @@ Coupling is **mandatory** - every generated tool integrates the `sf` v2 CLI (nev
 
 ## Security
 
-`.claude/references/rules/security.md` is non-negotiable, applied to 100% of generated tools: `cross-spawn` argument array (no `shell: true`, no concatenated command string), external data validated from `unknown`, file paths resolved and confined under the base directory (no traversal), **no secret in `.env` / config / logs / commits** (`sf` keychain only). `/sf-node-fix-issue` and `/sf-node-add-feature` route through it.
+`.claude/references/rules/security.md` is non-negotiable, applied to 100% of generated tools: `cross-spawn` argument array (no `shell: true`, no concatenated command string, no binary taken from the current directory), external data validated from `unknown`, file paths resolved and confined under the base directory (no traversal), **no secret in `.env` / config / logs / commits** (`sf` keychain only). `/sf-node-fix-issue` and `/sf-node-add-feature` route through it.
 
 ---
 
@@ -165,7 +166,18 @@ Coupling is **mandatory** - every generated tool integrates the `sf` v2 CLI (nev
 - `.claude/references/rules/` - domain rules:
   - `architecture.md` · `cli.md` · `errors.md` · `config.md` · `security.md` · `sf-cli.md` · `sfdx-project.md` · `output.md` · `logging.md` · `progress.md` · `tests.md` · `versioning.md`
   - `verification.md` - single source of truth for executable + static checks
+  - `plan.md` - plans in `docs/plans/`: naming, work-order format, ticking, stop conditions, resume
   - `readme.md` - README synchronization rule
+- `.claude/agents/` - Sonnet sub-agents:
+  - `sf-node-executor.md` - executes one plan task to the letter
+  - `sf-node-design-reviewer.md` - read-only review of a draft plan and its design before validation (Phase 4 and maintenance)
+- `.claude/scripts/` - Node scripts the skills and agents call, with a manual fallback when they cannot run:
+  - `read-section.mjs` · `outline.mjs` - targeted reads of plans, specs, rules and existing code (executor, reviewer)
+  - `check-contract.mjs` · `static-checks.mjs` · `run-verification.mjs` - contract, static and executable checks
+  - `write-delivery-files.mjs` - delivered `.claude/settings.json` (Phase 5)
+  - `bump-release.mjs` - version bump (release)
+  - `search-sf-catalog.mjs` - `sf` command and flag lookup in `sf-cli-reference/`
+- `.claude/templates/delivery/` - template of the delivered `.claude/settings.json`
 - `.claude/sf-cli-reference/` - `sf` v2 command/flag catalog (loaded by section)
 
 ---

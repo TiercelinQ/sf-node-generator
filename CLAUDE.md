@@ -8,7 +8,7 @@
 
 ## COMMUNICATION
 
-- **Respond in the user's language.** Detect it from the user's messages and honor any explicit request to switch. Every conversational reply, grouped question block, confirmation, batch announcement (`Batch N/...`), displayed template, and spec/doc file you write follows the user's language. The driving files (this file, skills, rules) stay in English - that is the authoring language, not the output language. The English prompts, question wording, and on-screen templates quoted inside the skills are authoring templates too: render them in the user's language when shown, never paste the English verbatim.
+- **Respond in the user's language.** Detect it from the user's messages and honor any explicit request to switch. Every conversational reply, grouped question block, confirmation, task announcement (`Task N/...`), displayed template, and spec/doc file you write follows the user's language. The driving files (this file, skills, rules) stay in English - that is the authoring language, not the output language. The English prompts, question wording, and on-screen templates quoted inside the skills are authoring templates too: render them in the user's language when shown, never paste the English verbatim.
 - **Generated-tool runtime strings** (the built CLI's user-facing messages on `stderr`: `Result.message`, errors) follow the user's language, **French by default** for this framework. The French string literals shown in the rules are that default; render them in the user's language when it differs. `stdout` stays **data-only** regardless (`references/rules/cli.md`).
 - Dense, direct answers. Lists over prose. Short confirmations.
 - **Closed/enumerable choices are asked with the `AskUserQuestion` tool** (clickable options, the recommended option first / marked `(recommended)`) — never make the user type an answer that can be enumerated (coupling mode, Yes/No, output formats, start menu…). Free-form text is reserved for non-enumerable input only (free description, file/folder paths, SOQL). Tool caps: **≤ 4 questions per call** and **2-4 options per question** — split into several `AskUserQuestion` calls when needed, and use the built-in **Other** option for a 5th+ choice or a custom value. **Never call `AskUserQuestion` for a free-form / non-enumerable prompt** (objective, folder name/location, file path): the tool requires ≥ 2 options and errors otherwise — ask those as plain text.
@@ -45,8 +45,8 @@ Phases - user-facing name + one-line intent:
 1. **Scoping** - destination folder, project parameters, Salesforce coupling mode.
 2. **Features** - elicit commands, prioritize (MoSCoW), bound the v1.0 scope.
 3. **Surfaces** - map the validated features onto the CLI surface (subcommands, args/flags, I/O, exit codes).
-4. **Architecture** - lock the file/structure contract.
-5. **Development** - deliver the tool in batches.
+4. **Architecture** - lock the contract and the solution design, then plan the build.
+5. **Development** - execute the plan, then deliver the tool.
 
 Banner format - **output it as plain Markdown, never inside a code block / fenced block** (a fenced block shows raw code-fence markers to the user). Three blocks, each on its own line, in the user's language:
 
@@ -82,6 +82,8 @@ The generation pipeline writes a persisted spec file per phase into `docs/specs/
 | 4 - Architect | `docs/specs/04-architect.md` (locked architectural contract) |
 
 `docs/specs/04-architect.md` is the **source of truth** for the project structure - re-read by `/sf-node-load-project`, `/sf-node-show-contract`, `/sf-node-add-feature`, and `/sf-node-refactor-code`.
+
+Phase 4 also writes `docs/specs/05-solution-design.md` (tool-wide design + one design entry per feature), locked with the contract, and the creation plan `docs/plans/000-create-<app-slug>.md`. Every plan of the tool (creation and maintenance) lives in `docs/plans/` as `NNN-<type>-<slug>.md` and is executed to the letter by the `sf-node-executor` agent (`.claude/agents/sf-node-executor.md`, Sonnet), one parent task per call. Before a plan is validated, the `sf-node-design-reviewer` agent (`.claude/agents/sf-node-design-reviewer.md`, Sonnet, read-only) reviews the design and the plan for what the executor would refuse or guess. Format, naming, ticking and stop conditions: `references/rules/plan.md`.
 
 ---
 
@@ -120,7 +122,7 @@ This framework has **no** `design-system.md` / `layout.md` (headless target — 
 ## ABSOLUTE RULES
 
 - **Salesforce coupling is mandatory** — the generated tool always integrates `sf`. Target **`sf` v2 only, never `sfdx` (legacy)**. `sf` is a runtime prerequisite (the runner maps `ENOENT` to a clear error). The tool **never** handles OAuth tokens — `sf` owns the auth flow and the OS keychain. See `references/rules/sf-cli.md`
-- All `sf` calls go through `src/sf/runner.ts` via **`cross-spawn`** (resolves the Windows `sf.cmd` shim; the runner refuses an argument containing `"`) with an **argument array** - never `node:child_process` directly, never a concatenated shell string, never from a `services`/`commands` module. See `references/rules/sf-cli.md` and `references/rules/security.md`
+- All `sf` calls go through `src/sf/runner.ts` via **`cross-spawn`** (resolves the Windows `sf.cmd` shim; the runner refuses an argument containing `"`) with an **argument array** - never `node:child_process` directly, never a concatenated shell string, never a binary taken from the current directory, never from a `services`/`commands` module. See `references/rules/sf-cli.md` and `references/rules/security.md`
 - **Layering** — `commands/` are thin adapters (parse flags → call a service → format output); business logic lives in `services/`; `sf/` owns process execution; `output/` owns formatting. `cli.ts` is the only composition root. No layer skips another. See `references/rules/architecture.md`
 - **CLI I/O contract** — `stdout` carries **data only** (pipeable); `stderr` carries logs and human messages; `pino` writes to file + `stderr`. Exit codes: `0` success · `1` runtime error · `2` usage/validation error. `process.exit` only in `cli.ts`. See `references/rules/cli.md`
 - **Error contract** — library layers (`services`, `sf`, `output`) return `Result<T>` or raise a **named error** (`src/errors.ts`); never throw a raw exception to the user. The CLI boundary maps a failed `Result` / caught named error to a `stderr` message + exit code. A global `uncaughtException` / `unhandledRejection` handler is mandatory. See `references/rules/errors.md`
@@ -134,12 +136,12 @@ This framework has **no** `design-system.md` / `layout.md` (headless target — 
 - If tests enabled in Phase 1: test suite mandatory (`vitest`) - see `references/rules/tests.md`
 - Zero `// TODO`, zero unjustified empty implementation. ESLint clean · Prettier · TS strict with no unjustified `any` (incoming external data is `unknown` then validated).
 - No library that was not validated in Phase 1.
-- At project finalization (last batch of Phase 5): generate a `CLAUDE.md` at the generated project root - origin (framework + version), business context, framework deviations - and seed `docs/release/CHANGELOG.md` (Keep a Changelog, English, initial `1.0.0`), and write the delivery baseline session `docs/sessions/SESSION_[tool]_S0.md` (`/sf-node-save-session` template, `N = 0`, overwritten if Phase 5 is replayed). See `/sf-node-p5-development` and `references/rules/versioning.md`.
+- At project finalization (end of Phase 5, once the creation plan is done): generate a `CLAUDE.md` at the generated project root - origin (framework + version), business context, framework deviations - and seed `docs/release/CHANGELOG.md` (Keep a Changelog, English, initial `1.0.0`), and write the delivery baseline session `docs/sessions/SESSION_[tool]_S0.md` (`/sf-node-save-session` template, `N = 0`, living during Phase 5 and frozen at its end). See `/sf-node-p5-development` and `references/rules/versioning.md`.
 - Maintenance changes (`add-feature`/`fix-issue`/`refactor-code`) append an entry under `## [Unreleased]` in `docs/release/CHANGELOG.md`; the version is bumped only by `/sf-node-release` (it bumps `package.json` `"version"`; `APP_VERSION` is derived from it, nothing to sync). Never bump the version silently. See `references/rules/versioning.md`.
 - After resolving an anomaly, offer: "Do you want to remember this point? `/sf-node-save-memory`"
 - NEVER read and write the generator's own `.claude/settings.json` — ONLY read and write in `settings.local.json`. (The `.claude/settings.json` written into a delivered project in Phase 5 is a legitimate deliverable; this rule concerns this framework's own file, not the generated one.)
 
-Per-domain rule detail (loaded on demand by `/sf-node-p4-architect`, `/sf-node-p5-development`, and the maintenance skills - not auto-imported): `references/rules/architecture.md` · `references/rules/cli.md` · `references/rules/errors.md` · `references/rules/config.md` · `references/rules/security.md` · `references/rules/sf-cli.md` · `references/rules/sfdx-project.md` · `references/rules/output.md` · `references/rules/logging.md` · `references/rules/progress.md` · `references/rules/tests.md` · `references/rules/versioning.md` · `references/rules/verification.md` · `references/rules/readme.md`
+Per-domain rule detail (loaded on demand by `/sf-node-p4-architect`, `/sf-node-p5-development`, and the maintenance skills - not auto-imported: they live in `.claude/references/rules/`, not in a `rules` folder directly under `.claude/`, which Claude Code loads at session start): `references/rules/architecture.md` · `references/rules/cli.md` · `references/rules/errors.md` · `references/rules/config.md` · `references/rules/security.md` · `references/rules/sf-cli.md` · `references/rules/sfdx-project.md` · `references/rules/output.md` · `references/rules/logging.md` · `references/rules/progress.md` · `references/rules/tests.md` · `references/rules/versioning.md` · `references/rules/verification.md` · `references/rules/plan.md` · `references/rules/readme.md`
 
 ---
 
@@ -153,10 +155,10 @@ All commands below are Claude Code skills invocable with `/`:
 | ------------------------- | -------------------------------- | ---------------------------------------------------------- |
 | `/sf-node-app`            | `skills/sf-node-app/`            | Start / resume / maintenance menu                          |
 | `/sf-node-p1-scoping`     | `skills/sf-node-p1-scoping/`     | Scoping - questions (coupling mode, output, tests…)        |
-| `/sf-node-p2-featuring`   | `skills/sf-node-p2-featuring/`   | Tool name + commands (MoSCoW) + v1.0 scope + locked sizing |
+| `/sf-node-p2-featuring`   | `skills/sf-node-p2-featuring/`   | Tool name + commands (MoSCoW) + v1.0 scope                 |
 | `/sf-node-p3-surfaces`    | `skills/sf-node-p3-surfaces/`    | Command interface contract (subcommands, args, I/O)        |
-| `/sf-node-p4-architect`   | `skills/sf-node-p4-architect/`   | Locked architectural contract                              |
-| `/sf-node-p5-development` | `skills/sf-node-p5-development/` | Batch delivery                                             |
+| `/sf-node-p4-architect`   | `skills/sf-node-p4-architect/`   | Locked contract + solution design, creation plan           |
+| `/sf-node-p5-development` | `skills/sf-node-p5-development/` | Plan execution (executor agent) + delivery files           |
 
 ### Post-delivery maintenance
 
@@ -197,16 +199,3 @@ Which command(s) to run for a given intent. The **generation pipeline** (p1→p5
   - Cut a release / prepare a GitHub deploy — `/sf-node-release` (turns the accumulated `docs/release/CHANGELOG.md` `[Unreleased]` entries into a dated SemVer version)
 - **Verify on demand** — `/sf-node-run-tests` (install · typecheck · lint · build · --help/--version smoke).
 - **End of session** — `/sf-node-save-session`; remember a lesson not to repeat — `/sf-node-save-memory`.
-
----
-
-## CALIBRATION (FROZEN AFTER PHASE 2)
-
-Canonical source of the calibration. Skills refer to it - do not duplicate this table elsewhere.
-
-| Size           | Files | Commands/Features | Batches (no tests) | Batches (with tests) |
-| -------------- | ----- | ----------------- | ------------------ | -------------------- |
-| Small          | < 10  | ≤ 5               | 3                  | 4                    |
-| Medium / Large | ≥ 10  | > 5               | 4                  | 5                    |
-
-The extra batch corresponds to the test suite + dev dependencies (see `references/rules/tests.md`). Divergent criteria (e.g. < 10 files but > 5 commands): the highest criterion wins → Medium/Large. The `sf` runner + starter command ship in **Batch 1** (no dedicated batch); the `output/` formatters, each coupling mode, and (guided assistant) the `src/prompts/` files and flow services add files and push the size up.

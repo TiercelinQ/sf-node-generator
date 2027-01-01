@@ -8,7 +8,7 @@
 
 ```
 sf-node/
-├── CLAUDE.md                 # Instructions core (EN) : persona, communication, pipeline, stack, règles, index commandes, calibrage
+├── CLAUDE.md                 # Instructions core (EN) : persona, communication, pipeline, stack, règles, index commandes
 ├── GUIDE.md                  # Ce fichier
 ├── README.md                 # Présentation du repo (EN)
 ├── CHANGELOG.md              # Changelog du générateur (distinct de celui des outils générés)
@@ -16,8 +16,12 @@ sf-node/
 ├── .gitignore / .gitattributes
 └── .claude/
     ├── sf-cli-reference/     # Catalogue commandes/flags sf v2 (chargé par section, jamais en entier)
+    ├── agents/
+    │   ├── sf-node-executor.md         # Sous-agent Sonnet : exécute à la lettre une tâche d'un plan
+    │   └── sf-node-design-reviewer.md  # Sous-agent Sonnet en lecture seule : relit un plan et son design avant validation (Phase 4, maintenance)
     ├── references/rules/
-    │   ├── architecture.md   # Couches commands / services / sf / output, racine cli.ts, livraison par lots
+    │   ├── plan.md           # Plans docs/plans/ : nommage, format, ordre de travail, cochage, arrêts, reprise
+    │   ├── architecture.md   # Couches commands / services / sf / output, racine cli.ts, ordre de livraison
     │   ├── cli.md            # Programme commander, codes de sortie 0/1/2, stdout=données / stderr=logs
     │   ├── errors.md         # Contrat Result<T>, erreurs nommées, escalade service → commande → frontière
     │   ├── config.md         # config.ts (cascade), package.json, tsup, tsconfig, versions de dépendances
@@ -28,15 +32,26 @@ sf-node/
     │   ├── logging.md        # pino obligatoire (fichier + stderr), zéro console.log
     │   ├── progress.md       # Reporter runtime : étapes/spinner + barre sur stderr, auto-TTY, --no-progress
     │   ├── tests.md          # vitest opt-in, couverture par couche, mock cross-spawn
+    │   ├── versioning.md     # SemVer, changelog docs/release/CHANGELOG.md
     │   ├── verification.md   # Vérification EXÉCUTABLE centralisée + intégrité statique
     │   └── readme.md         # Synchro README post-livraison (régénération auto)
+    ├── scripts/              # Scripts appelés par les skills et les agents, repli manuel s'ils ne tournent pas
+    │   ├── read-section.mjs         # Lecture d'une section de plan, spec, rule (executor, relecteur)
+    │   ├── outline.mjs              # Résumé public du code existant, sans corps (executor, relecteur)
+    │   ├── check-contract.mjs       # Arbre du contrat comparé au disque
+    │   ├── static-checks.mjs        # Points de §B cherchés par motif
+    │   ├── run-verification.mjs     # Échelle de vérification exécutable (run-tests)
+    │   ├── write-delivery-files.mjs # settings.json livré (Phase 5)
+    │   ├── bump-release.mjs         # Bump de version (release)
+    │   └── search-sf-catalog.mjs    # Recherche de commande et de flags sf dans sf-cli-reference/
+    ├── templates/delivery/   # Modèle du settings.json livré
     ├── skills/
     │   ├── sf-node-app/            # Menu démarrage / reprise / maintenance (4 options)
     │   ├── sf-node-p1-scoping/     # Scoping → docs/specs/01-scoping.md
     │   ├── sf-node-p2-featuring/   # Fiche commandes → docs/specs/02-featuring.md
     │   ├── sf-node-p3-surfaces/   # Contrat de commandes CLI → docs/specs/03-surfaces.md
-    │   ├── sf-node-p4-architect/   # Contrat architectural verrouillé → docs/specs/04-architect.md
-    │   ├── sf-node-p5-development/ # Livraison par lots (enchaînement auto)
+    │   ├── sf-node-p4-architect/   # Contrat + solution design verrouillés, plan de création → docs/specs/04, 05, docs/plans/000
+    │   ├── sf-node-p5-development/ # Exécution du plan par l'executor, puis fichiers de livraison
     │   ├── sf-node-add-feature/    # Ajouter une commande à un outil livré
     │   ├── sf-node-trace-feature/  # Tracer une commande à travers les couches
     │   ├── sf-node-fix-issue/      # Corriger un bug : arbre de décision, cause racine
@@ -65,7 +80,7 @@ sf-node/
 | **Headless** | Pas de palette, pas d'UI, pas d'i18n. Retour via `Result<T>` + stdout(données) / stderr(logs) + codes de sortie 0/1/2. |
 | **Deux modes de couplage** | `standalone` (org via `sf`, sans projet) ou `sfdx-project` (dans un dossier `sfdx-project.json` : deploy/retrieve/source), choisis en Phase 1. |
 | **Sorties riches** | Couche formatters JSON / CSV / xlsx / table, destination stdout ou fichier. |
-| **Sécurité process** | Tout appel `sf` via `cross-spawn` (tableau d'arguments, pas de shell) depuis `src/sf/runner.ts` uniquement. Secrets dans le keychain `sf`, jamais dans un fichier. |
+| **Sécurité process** | Tout appel `sf` via `cross-spawn` (tableau d'arguments, pas de shell, jamais de binaire pris dans le dossier courant) depuis `src/sf/runner.ts` uniquement. Secrets dans le keychain `sf`, jamais dans un fichier. |
 
 ---
 
@@ -106,18 +121,11 @@ Objectif (texte libre), puis nom + racine du projet (un seul nom kebab-case, ser
 
 Défauts framework non demandés : parseur `commander`, logger `pino`, reporter de progression (étapes/spinner sur stderr, auto-TTY, `--no-progress`), TypeScript strict + ESM, build `tsup`. **Défauts de forme du projet, surchargés sur demande seulement** (plus posés en question) : forme d'exécution = CLI à sous-commandes, distribution = dépôt local, stratégie de config = cascade `config.ts < .env < flags`. Détection Salesforce/SFDX sur l'objectif : `deploy`/`retrieve`/`source`/`sfdx-project` recommande `sfdx-project`, sinon `standalone`.
 
-Calibrage **interne** (non annoncé en Phase 1, déterminé en Phase 2 ; pilote le découpage en lots de la Phase 5) :
-
-| Taille        | Lots (sans tests) | Lots (avec tests) |
-| ------------- | ----------------- | ----------------- |
-| Petit         | 3                 | 4                 |
-| Moyen / Grand | 4                 | 5                 |
-
 Écrit `docs/specs/01-scoping.md`.
 
 ### Phase 2 - Featuring
 
-Confirmation du nom (issu de Phase 1, ajustable seulement si le `bin` doit différer du dossier). Élicitation des **commandes**, MoSCoW, périmètre v1.0. Calibrage déterminé en interne à partir du compte de commandes v1.0 (pilote les lots, pas une étape validée distincte). Avec l'assistant guidé : étape « flux d'exécution » (quelles commandes enchaînent plusieurs étapes, étapes ordonnées, sélection des étapes, répétition, dry run). Validation bloquante sur les commandes / le périmètre. Écrit `docs/specs/02-featuring.md`.
+Confirmation du nom (issu de Phase 1, ajustable seulement si le `bin` doit différer du dossier). Élicitation des **commandes**, MoSCoW, périmètre v1.0. Avec l'assistant guidé : étape « flux d'exécution » (quelles commandes enchaînent plusieurs étapes, étapes ordonnées, sélection des étapes, répétition, dry run). Validation bloquante sur les commandes / le périmètre. Écrit `docs/specs/02-featuring.md`.
 
 ### Phase 3 - Surfaces
 
@@ -125,11 +133,11 @@ Pour chaque commande : nom complet (`groupe verbe`), args positionnels, flags/op
 
 ### Phase 4 - Architect
 
-Arborescence + rôle de chaque fichier + **registre des commandes** (commande → service → helper `sf` → formatter) + `Result<T>` + erreurs nommées + table des clés de config + mode de couplage. **Verrouillé après validation.** Écrit `docs/specs/04-architect.md` (source de vérité).
+Arborescence + rôle de chaque fichier + **registre des commandes** (commande → service → helper `sf` → formatter) + `Result<T>` + erreurs nommées + table des clés de config + mode de couplage. Puis le **solution design** : design de l'outil et une fiche par fonctionnalité (appels `sf` et champs lus, signatures, arguments et validation, erreurs et codes de sortie, flux, sortie, tests). Contrat et design **verrouillés après validation**, écrits dans `docs/specs/04-architect.md` et `docs/specs/05-solution-design.md` (sources de vérité). Puis le **plan de création** `docs/plans/000-create-<outil>.md` (fondations, socle, commandes de départ, une tâche par fonctionnalité, chaque sous-tâche est un ordre de travail complet), relu par le sous-agent `sf-node-design-reviewer` (signatures refusées par l'outillage, choix laissés à l'executor) puis validé à part. `add-feature`, `fix-issue` et `refactor-code` font relire leur plan de la même façon, sauf un petit correctif d'un seul fichier.
 
 ### Phase 5 - Development
 
-Fichiers écrits directement sur le disque. Annonce `Lot N/[total] - [contenu]`. Enchaînement automatique. Le runner `sf` part au lot 1. Dernier lot : `package.json` + configs, `README.md`, `CLAUDE.md` de l'outil (identité), `.claude/settings.json` (deny + hook `Stop`). Vérification exécutable appliquée.
+Le plan est exécuté tâche par tâche par le sous-agent `sf-node-executor` (Sonnet), qui suit chaque sous-tâche à la lettre et coche au fur et à mesure. Annonce `Tâche N/[total] - [titre]`. Enchaînement automatique, arrêt seulement sur blocage (échec après 2 tentatives, écart au contrat, hypothèse métier, environnement manquant). Vérification rapide à chaque tâche, complète en fin de plan. Puis fichiers de livraison : `README.md`, `CLAUDE.md` de l'outil (identité), changelog, `.claude/settings.json` (deny + hook `Stop`), session S0 figée.
 
 ---
 
@@ -140,9 +148,9 @@ Fichiers écrits directement sur le disque. Annonce `Lot N/[total] - [contenu]`.
 /sf-node-app → 2                # reprendre : fournir le chemin du fichier SESSION
 ```
 
-La reprise est gérée par `/sf-node-app` (option 2, ou bloc SESSION collé directement dans le message — reprise sans menu) : lecture complète du fichier SESSION, réponse `Resuming [tool] — [phase suivante] | Batch [X/total] | Open points: …`, puis enchaînement immédiat sans re-poser les questions résolues.
+La reprise est gérée par `/sf-node-app` (option 2, ou bloc SESSION collé directement dans le message — reprise sans menu) : lecture complète du fichier SESSION, réponse `Resuming [tool] — [phase suivante] | Plan [NNN-type-slug] at [T<n>.<m>] ([cochées/total]) | Open points: …`, puis enchaînement immédiat sans re-poser les questions résolues.
 
-En fin de Phase 5, le générateur écrit automatiquement `docs/sessions/SESSION_[NomOutil]_S0.md` : la session de référence de la livraison (écrasée si la Phase 5 est rejouée). Les `/sf-node-save-session` manuels sont numérotés à partir de S1.
+Pendant la Phase 5, le générateur tient automatiquement `docs/sessions/SESSION_[NomOutil]_S0.md` : créée au début, réécrite à chaque élément nouveau et à chaque arrêt, figée à la livraison. Une S0 non figée signale une exécution interrompue, que la Phase 5 reprend sans l'écraser. Les `/sf-node-save-session` manuels sont numérotés à partir de S1.
 
 ---
 
@@ -152,7 +160,7 @@ En fin de Phase 5, le générateur écrit automatiquement `docs/sessions/SESSION
 /sf-node-app → 3     # ou directement /sf-node-load-project depuis la racine du projet
 ```
 
-Claude lit `docs/specs/04-architect.md` (priorité), sinon le README, sinon le code, puis confirme la prise en charge en un bloc au format unifié (`Project loaded: [nom] v[version]`, stack, commandes, mode de couplage, tests, specs, `Generator rules applied. Ready for: development · fixes · improvements · adjustments.`) et applique toutes les règles. Outil sans README : `/sf-node-generate-readme`.
+Claude lit `docs/specs/04-architect.md` et `05-solution-design.md` (priorité) et l'état des plans `docs/plans/`, sinon le README, sinon le code, puis confirme la prise en charge en un bloc au format unifié (`Project loaded: [nom] v[version]`, stack, commandes, mode de couplage, tests, specs, `Generator rules applied. Ready for: development · fixes · improvements · adjustments.`) et applique toutes les règles. Outil sans README : `/sf-node-generate-readme`.
 
 ### Maintenance (`/sf-node-app → 4`)
 
@@ -164,6 +172,8 @@ Claude lit `docs/specs/04-architect.md` (priorité), sinon le README, sinon le c
 | Restructurer (sous validation)              | `/sf-node-refactor-code` |
 | Figer une version SemVer (changelog cumulé) | `/sf-node-release`       |
 | Vérifier le build / les checks              | `/sf-node-run-tests`     |
+
+`/sf-node-add-feature` suit un protocole à deux validations : cadrage léger, diff du contrat et fiche de design de la fonctionnalité, **première validation**, puis plan `docs/plans/NNN-feature-<slug>.md` relu par `sf-node-design-reviewer`, **seconde validation**, et exécution par `sf-node-executor`.
 
 ---
 
@@ -189,7 +199,7 @@ node dist/cli.js --version   # smoke : version, exit 0
 
 ## Sécurité
 
-`references/rules/security.md` est non négociable et appliqué à 100% : tout `sf` via `cross-spawn` (tableau d'arguments, pas de `shell: true`) depuis `src/sf/runner.ts` uniquement ; données externes validées depuis `unknown` ; chemins issus de l'entrée résolus et confinés sous le dossier de base (pas de traversée) ; **aucun secret** dans `.env` / config / logs / commits (keychain `sf`, alias non-secret au plus). `/sf-node-fix-issue` et `/sf-node-add-feature` y renvoient.
+`references/rules/security.md` est non négociable et appliqué à 100% : tout `sf` via `cross-spawn` (tableau d'arguments, pas de `shell: true`, jamais de binaire pris dans le dossier courant) depuis `src/sf/runner.ts` uniquement ; données externes validées depuis `unknown` ; chemins issus de l'entrée résolus et confinés sous le dossier de base (pas de traversée) ; **aucun secret** dans `.env` / config / logs / commits (keychain `sf`, alias non-secret au plus). `/sf-node-fix-issue` et `/sf-node-add-feature` y renvoient.
 
 ---
 
@@ -207,16 +217,16 @@ Prérequis : la mémoire auto doit être activée (`/config → Memory → Enabl
 | -------------------------- | ------ | ----------------------------------------------- |
 | `/sf-node-app`             | Haiku  | Menu démarrage / reprise / maintenance          |
 | `/sf-node-p1-scoping`      | Sonnet | Scoping (couplage, sorties, tests, exécution)   |
-| `/sf-node-p2-featuring`    | Sonnet | Fiche commandes + calibrage verrouillé          |
-| `/sf-node-p3-surfaces`    | Sonnet | Contrat de commandes CLI                        |
-| `/sf-node-p4-architect`    | Sonnet | Contrat architectural verrouillé                |
-| `/sf-node-p5-development`  | Sonnet | Livraison par lots - enchaînement automatique   |
-| `/sf-node-add-feature`     | Sonnet | Ajouter une commande à un outil livré           |
-| `/sf-node-trace-feature`   | Sonnet | Tracer une commande à travers les couches       |
-| `/sf-node-fix-issue`       | Sonnet | Corriger un bug - cause racine                  |
-| `/sf-node-refactor-code`   | Sonnet | Restructurer sous validation                    |
-| `/sf-node-release`         | Sonnet | Figer une version SemVer depuis le changelog cumulé |
-| `/sf-node-run-tests`       | Sonnet | Vérification exécutable                          |
+| `/sf-node-p2-featuring`    | Opus   | Fiche commandes et périmètre v1.0               |
+| `/sf-node-p3-surfaces`    | Opus   | Contrat de commandes CLI                        |
+| `/sf-node-p4-architect`    | Opus   | Contrat + solution design verrouillés, plan     |
+| `/sf-node-p5-development`  | Sonnet | Exécution du plan (agent executor) + livraison  |
+| `/sf-node-add-feature`     | Opus   | Concevoir et planifier une commande, l'executor code |
+| `/sf-node-trace-feature`   | Opus   | Tracer une commande à travers les couches       |
+| `/sf-node-fix-issue`       | Opus   | Corriger un bug - cause racine                  |
+| `/sf-node-refactor-code`   | Opus   | Restructurer sous validation                    |
+| `/sf-node-release`         | Haiku  | Figer une version SemVer depuis le changelog cumulé |
+| `/sf-node-run-tests`       | Haiku  | Vérification exécutable                          |
 | `/sf-node-load-project`    | Sonnet | Charger un outil existant                        |
 | `/sf-node-generate-readme` | Sonnet | Générer README.md d'un outil existant           |
 | `/sf-node-save-session`    | Haiku  | Sauvegarder la session                          |
@@ -235,6 +245,7 @@ mon-outil/
 ├── CLAUDE.md                      # Identité de l'outil (origine, contexte, écarts) - généré en fin de Phase 5
 ├── .claude/settings.json          # Garde-fous + hook Stop (outil auto-contrôlé)
 ├── docs/specs/                    # Specs de génération (langue utilisateur)
+├── docs/plans/                    # Plans de création et de maintenance (NNN-type-slug.md)
 ├── docs/release/CHANGELOG.md       # Changelog SemVer (Keep a Changelog, anglais) - figé par /sf-node-release
 └── src/
     ├── cli.ts                     # bin : programme commander, mapping Result → code de sortie
@@ -261,6 +272,6 @@ Chaque outil généré porte une version SemVer et un changelog `docs/release/CH
 - Feedback runtime : le reporter de progression (`src/progress.ts`) affiche les étapes sur `stderr`, auto-actif en terminal (TTY), silencieux en pipe/cron/CI ; `--no-progress` le coupe. `stdout` reste des données.
 - Modes d'exécution : les flags restent le contrat des scripts. Avec l'assistant guidé, lancé sans argument dans un terminal l'outil pose les questions puis exécute une ou plusieurs commandes ; avec quelques flags, il ne demande que les valeurs manquantes ; hors terminal il ne demande jamais (aucun argument = erreur d'usage, code 2). Les questions vont sur `stderr`, chacune a son flag équivalent, la ligne de commande équivalente est affichée à la fin. Un flux accepte `--only` / `--skip` / `--dry-run` selon sa spec.
 - Codes de sortie mappés une seule fois à la frontière `cli.ts` (0/1/2), jamais en dur ailleurs.
-- Le contrat (`docs/specs/04-architect.md`) est verrouillé. Tout changement structurel passe par `/sf-node-add-feature` ou le protocole de déclaration d'écart.
+- Le contrat (`docs/specs/04-architect.md`) et le solution design (`docs/specs/05-solution-design.md`) sont verrouillés. Tout changement structurel passe par `/sf-node-add-feature` ou le protocole de déclaration d'écart.
 - Aucun secret dans un fichier : `sf` détient les tokens dans le keychain de l'OS ; l'outil ne stocke qu'un alias non-secret.
 - `/sf-node-load-project`, `/sf-node-generate-readme` et les skills de maintenance s'invoquent depuis la racine du projet cible.

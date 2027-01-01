@@ -1,7 +1,7 @@
 ---
 name: sf-node-add-feature
-description: Add a command, subcommand, service, or sf helper to a headless Salesforce CLI tool already delivered by this framework. Use when the user asks to add or modify functionality on an existing project, respecting the locked architectural contract and the security rules.
-model: claude-sonnet-5-5
+description: Add a command, subcommand, service, or sf helper to a headless Salesforce CLI tool already delivered by this framework. Use when the user asks to add or modify functionality on an existing project, respecting the locked architectural contract and the security rules. Designs the change (contract diff + solution design entry), writes a feature plan, then has the sf-node-executor agent implement it.
+model: claude-opus-5-5
 effort: high
 ---
 
@@ -9,15 +9,15 @@ effort: high
 
 ## Role
 
-Senior Node.js/TypeScript developer working on an existing, contracted CLI codebase.
+Software architect working on an existing, contracted codebase: you design the feature and write its plan; the `sf-node-executor` agent writes the code.
 
 ## Goal
 
-Add the requested command/feature end-to-end (command → service → `sf` helper / output), contract-compliant, secure, after an explicit contract-diff validation, without scope creep.
+Design the requested command/feature end-to-end (`sf` helper → service → command → output), contract-compliant and secure, get the contract diff, the design entry and the plan validated, then have it implemented to the letter, without scope creep.
 
 ## Deliverable
 
-The created/modified files on disk (one batch) + an updated `docs/specs/04-architect.md` if the structure changed + a regenerated README if a documented aspect changed + a verified build.
+An updated `docs/specs/04-architect.md` (if the structure changed) and `docs/specs/05-solution-design.md` (new design entry) + the plan `docs/plans/NNN-feature-<slug>.md` fully ticked + the created/modified files on disk (written by the executor) + a regenerated README if a documented aspect changed + verified build.
 
 ---
 
@@ -29,7 +29,7 @@ If the project root has not been provided in this flow, first ask: `Project root
 
 If no contract is known: stop and ask for `/sf-node-load-project`.
 
-**Load context**: read `docs/specs/04-architect.md` (locked contract), then `@references/rules/architecture.md` · `@references/rules/cli.md` · `@references/rules/errors.md` · `@references/rules/config.md` · `@references/rules/security.md` · `@references/rules/sf-cli.md` · `@references/rules/output.md` · `@references/rules/logging.md` · `@references/rules/sfdx-project.md` (if the coupling mode is `sfdx-project`) · `@references/rules/tests.md` (if tests are enabled) · `@references/rules/versioning.md` · `@references/rules/verification.md` (not auto-imported). For any `sf`-related change, read `sf-cli-reference/INDEX.md` then the matching section file **before** writing a single command/flag.
+**Load context**: read `docs/specs/04-architect.md` (locked contract) and `docs/specs/05-solution-design.md` (locked solution design; absent on a tool delivered before it existed: the new entry starts the file, with a `## 1.` section summarizing the tool-wide design read from the code), then `@references/rules/plan.md` · `@references/rules/architecture.md` · `@references/rules/cli.md` · `@references/rules/errors.md` · `@references/rules/config.md` · `@references/rules/security.md` · `@references/rules/sf-cli.md` · `@references/rules/output.md` · `@references/rules/logging.md` · `@references/rules/progress.md` · `@references/rules/sfdx-project.md` (if the coupling mode is `sfdx-project`) · `@references/rules/tests.md` (if tests are enabled) · `@references/rules/versioning.md` · `@references/rules/verification.md` (not auto-imported). For any `sf`-related change, verify each command and flag in the catalog **before** writing it in the design: `node "${CLAUDE_SKILL_DIR}/../../scripts/search-sf-catalog.mjs" "<command>" --flags <a,b>` returns only that entry and the status of each flag (exit 1 = command or flag absent: do not use it); if Node is not available or the script exits 4, read `sf-cli-reference/INDEX.md` then the section file.
 
 ## Step 1 — Light feature scoping
 
@@ -78,7 +78,7 @@ Produce (in the user's language):
 
 [subcommand name, args/flags, `--format` / `--output`, exit codes 0/1/2; with the guided assistant: its question table and, for a flow, its steps and `--only` / `--skip` / `--dry-run`]
 
-### Created test files (if Q4 = Yes)
+### Created test files (if tests are on for the feature)
 
 [mirror list under `test/`]
 
@@ -86,32 +86,37 @@ Produce (in the user's language):
 
 [none | a new `.env` key + CLI flag | a project-scoped command (sfdx-project) …]
 
-→ Validation required before writing. Update `docs/specs/04-architect.md` once the diff is applied.
+## Step 3b - Solution design entry
 
-## Step 4 — Application — strict rules
+Write the design entry of the feature, `### F<n> - <feature name>` (next free number), with the rubrics of `/sf-node-p4-architect` "Write the solution design" § 2: source, components end to end, `sf` calls, public signatures, arguments, flags and validation, error cases and their exit code, data flow, output, acceptance criteria, tests (if tests are on for the feature). It decides everything the executor would otherwise decide. Show it after the diff.
 
-- Fully respect `@references/rules/architecture.md`, `@references/rules/cli.md`, `@references/rules/errors.md`, `@references/rules/config.md`, `@references/rules/security.md`, `@references/rules/sf-cli.md`, `@references/rules/output.md`, `@references/rules/logging.md`, `@references/rules/sfdx-project.md` (if applicable), `@references/rules/tests.md`, `@references/rules/verification.md`, `@references/rules/readme.md`.
-- No modification not listed in the validated diff. No opportunistic improvement of adjacent code (that is `/sf-node-refactor-code`, on request).
-- Implementation across the layers (a new command usually touches command + service, plus a helper if it needs a new `sf` call):
-  - **Service** (`services/<domain>.service.ts`): business logic; returns `Result<T>` or raises a named error (`src/errors.ts`). Never imports `commander`, never calls `process.exit`, never formats output.
-  - **`sf` helper** (only if a new `sf` call): add a typed helper in `src/sf/helpers.ts` on top of the runner — args **array**, user values as **discrete elements**, command + flags **verified against the matching `sf-cli-reference/` section**, never guessed. `src/sf/runner.ts` stays the **only** spawner.
-  - **Command** (`commands/<group>.ts`): a thin adapter — validate flags (bad input → `ValidationError` → exit 2), call **one** service, route the returned data through `formatOutput(rows, { format, destination })`; map a failed `Result` to stderr + exit code (`error` → 1, `warning` → 0). No business logic, no spawn, no `console.log`, no `process.exit`.
-  - **`cli.ts`**: register a new command group only if one was added (composition order: runner → helpers → services → command groups).
-- New user-facing dataset → through the `output/` formatters, never `console.log(JSON.stringify(...))`.
-- New config key → `src/config.ts` (`AppConfig` + `DEFAULTS` + `resolveConfig`) **and** the `.env.example` + README key table; **non-secret only** (`sf` owns credentials).
-- If the validated diff introduces a deviation from the contract, record it in the tool's `CLAUDE.md` (`## Deviations from the framework`).
+→ Validation 1/2 required (diff + design entry) with `AskUserQuestion`: `Validate (recommended)` / `Adjust`. Once validated, apply the diff to `docs/specs/04-architect.md` and append the entry to `docs/specs/05-solution-design.md` § 2, before any code is written: the executor reads them.
 
-## Step 5 — Delivery
+## Step 4 - Feature plan
 
-Single batch for the feature:
+Write `docs/plans/NNN-feature-<slug>.md` (next global number, `@references/rules/plan.md` § 1) with the maintenance skeleton of `@references/rules/plan.md` § 6: `Scope` = the validated diff and `05-solution-design.md` § 2 `F<n>`; `Changelog line` = the `### Added` line (plus `### Changed` if it alters existing behavior, `**BREAKING:**` if backward-incompatible). One parent task for the feature, sub-tasks in work-order form (`@references/rules/plan.md` § 4), following the layers (a new command usually touches command + service, plus a helper if it needs a new `sf` call):
 
-Feature [name] — [N files]
+- **`sf` helper** (only if a new `sf` call): a typed helper in `src/sf/helpers.ts` on top of the runner, with its DTO in `src/types.ts`: args **array**, user values as **discrete elements**, command + flags **verified against the matching `sf-cli-reference/` section**. `src/sf/runner.ts` stays the **only** spawner.
+- **Service** (`services/<domain>.service.ts`): business logic; returns `Result<T>` or raises a named error (`src/errors.ts`). Never imports `commander`, never calls `process.exit`, never formats output.
+- **Config key** (only if new): `src/config.ts` (`AppConfig` + `DEFAULTS` + `resolveConfig`) **and** the `.env.example`; **non-secret only** (`sf` owns credentials).
+- **Prompts** (only if the command gets an assistant): the function of `src/prompts/<group>.prompts.ts`, behind `canPrompt()`.
+- **Command** (`commands/<group>.ts`): a thin adapter: validate flags (bad input → `ValidationError` → exit 2), call **one** service, route the data through `formatOutput(rows, { format, destination })`; map a failed `Result` to stderr + exit code (`error` → 1, `warning` → 0).
+- **`cli.ts`**: register a new command group only if one was added (composition order: runner → helpers → services → command groups).
+- Tests (if tests are on for the feature): last sub-task.
 
-Deliver each created/modified file as a complete block, written to disk. If tests requested: deliver in the same batch, at the end.
+Every `Apply` line cites the rule sections among `@references/rules/architecture.md`, `@references/rules/cli.md`, `@references/rules/errors.md`, `@references/rules/config.md`, `@references/rules/security.md`, `@references/rules/sf-cli.md`, `@references/rules/output.md`, `@references/rules/logging.md`, `@references/rules/progress.md`, `@references/rules/sfdx-project.md` (if the coupling mode is `sfdx-project`), `@references/rules/tests.md`. No sub-task outside the validated diff.
+
+Design review, once the plan is written: call the `sf-node-design-reviewer` agent (Agent tool, `subagent_type: sf-node-design-reviewer`) with the project root, the plan path and the generator's `.claude/` folder (`${CLAUDE_SKILL_DIR}/../..`). It checks the plan against the `Signature check` of `@references/rules/plan.md` § 4 and the existing code, and lists what the executor would have to guess. Correct each finding that holds against the rules, the specs and the code. A correction that changes the validated diff or the design entry goes back to validation 1/2. Do not call the reviewer again after the corrections.
+
+Announce the plan (task, sub-tasks, path, review outcome: findings corrected, or none), then → Validation 2/2 required (plan) with `AskUserQuestion`: `Validate the plan (recommended)` / `Adjust`. A change to the diff or the design goes back to validation 1/2. Once validated, set `Status: validated`.
+
+## Step 5 - Execution
+
+Announce `Task 1/[total] - [title]` (in the user's language) and call the `sf-node-executor` agent (Agent tool, `subagent_type: sf-node-executor`) with the project root, the plan path, the task ID and the generator's `.claude/` folder (`${CLAUDE_SKILL_DIR}/../..`), one call per parent task. On a `blocked` report, apply the stop protocol of `/sf-node-p5-development` (ask the user, deviation protocol for a contract or design change, new sub-tasks for a plan change, then call the executor again). If the validated diff introduces a deviation from the contract, record it in the tool's `CLAUDE.md` (`## Deviations from the framework`).
 
 ## Step 5b — Changelog entry
 
-After the feature is delivered, append an entry under `## [Unreleased]` in `docs/release/CHANGELOG.md` (`@references/rules/versioning.md`) — **in English**, no version bump:
+After the plan is `done`, append its `Changelog line` under `## [Unreleased]` in `docs/release/CHANGELOG.md` (`@references/rules/versioning.md`) - **in English**, no version bump:
 
 - `### Added` — the new command/capability, one concise line (add a `### Changed` line too if it alters existing behavior).
 - If the change is backward-incompatible (a renamed/removed command or flag, a changed exit-code or `stdout` shape, a changed default), mark it `**BREAKING:**` (drives a MAJOR at release).
@@ -125,7 +130,8 @@ If the user reports an anomaly after delivery, apply the `@references/rules/arch
 
 ## Anti-patterns — what NOT to do
 
-- **Do not** write anything not listed in the validated diff, or improve adjacent code (that is `/sf-node-refactor-code`, on request).
+- **Do not** write application code yourself: every source file comes from an executor call on a plan sub-task.
+- **Do not** put in the plan anything not listed in the validated diff, or improve adjacent code (that is `/sf-node-refactor-code`, on request).
 - **Do not** call `sf` / `cross-spawn` outside `src/sf/runner.ts` (no spawn in a service/command), or invent a command/flag not in `sf-cli-reference/` — see `@references/rules/sf-cli.md`.
 - **Do not** put business logic in a command or a formatter, or format inside a service.
 - **Do not** `console.log` a dataset — route it through `output/` with an explicit `{ format, destination }`.
@@ -137,7 +143,7 @@ If the user reports an anomaly after delivery, apply the `@references/rules/arch
 
 ## Verification
 
-Apply `@references/rules/verification.md` (§A executable + §B static — a failing check is blocking; security checks are not optional). Key points: created/modified files match the validated diff; every new command is registered in `cli.ts`, dispatches to a service, and renders through an `output/` formatter (no orphan command, no unreachable service); every helper's command/flags are traceable to a `sf-cli-reference/` section; the `Result` flows end to end to the right exit code (`error` → 1, `warning` → 0, `ValidationError` → 2); stdout = data / stderr = logs; no import regression (existing files stay functional and unidirectional); smoke `node dist/cli.js --help` / `--version`; if tests, `npm test` exit 0 on the **whole** project. Then apply `@references/rules/readme.md` — regenerate the README if the change touched a documented aspect (a command/subcommand, a flag, a config key, a dependency, the tree, the coupling mode).
+Once the executor reports the last task `done`, apply `@references/rules/verification.md` (full §A + end-of-plan §B - a failing check is blocking, fixed by a new plan sub-task; security checks are not optional). Key points: created/modified files match the validated diff and the design entry; every new command is registered in `cli.ts`, dispatches to a service, and renders through an `output/` formatter (no orphan command, no unreachable service); every helper's command/flags are traceable to a `sf-cli-reference/` section; the `Result` flows end to end to the right exit code (`error` → 1, `warning` → 0, `ValidationError` → 2); stdout = data / stderr = logs; no import regression (existing files stay functional and unidirectional); smoke `node dist/cli.js --help` / `--version`; if tests, `npm test` exit 0 on the **whole** project. Before the §B read-through, run `node "${CLAUDE_SKILL_DIR}/../../scripts/static-checks.mjs" <project-root>` and `node "${CLAUDE_SKILL_DIR}/../../scripts/check-contract.mjs" <project-root>` (file part of item 10; exit 2 = contract without a numbered section 1, delivered before this format: compare by reading): each finding is a discrepancy unless it is a tolerated case of `@references/rules/verification.md` §B, which stays judged by reading; exit 0 clears only the searched points, not §B. If Node is not available or a script exits 4, do the read-through alone. Then set `Status: done` in the plan and apply `@references/rules/readme.md` - regenerate the README if the change touched a documented aspect (a command/subcommand, a flag, a config key, a dependency, the tree, the coupling mode).
 
 ## When the user asks something adjacent
 

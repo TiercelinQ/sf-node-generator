@@ -25,7 +25,7 @@ A short report in the user's language stating what passed, with command output a
 
 ## Steps
 
-1. **Apply `@references/rules/verification.md §A`** in order:
+1. **Apply `@references/rules/verification.md §A`** in order. Run it with `node "${CLAUDE_SKILL_DIR}/../../scripts/run-verification.mjs" <project-root>`: it runs the commands below, stops at the first failure and prints a command / status / duration table, then the first error lines of the failing command (exit 0 all green, 1 a command failed). If Node is not available or the script exits 4, run the commands by hand:
 
    ```
    npm install                  # dependencies resolve
@@ -51,7 +51,7 @@ A short report in the user's language stating what passed, with command output a
 
 ## Test creation policy
 
-- Tests are opt-in at Phase 1. If enabled, the suite (`vitest`) was delivered in its dedicated batch — run it (`npm test`, exit 0).
+- Tests are opt-in at Phase 1. If enabled, the suite (`vitest`) was delivered by the tests sub-task of each task of the creation plan - run it (`npm test`, exit 0).
 - **Do not create a test suite if the project has none.** The default verification is typecheck + lint + build + smoke.
 - If the user **explicitly asks** to add tests later: follow `@references/rules/tests.md` (`vitest`, `node` environment, mock `cross-spawn` and the fs read, layer coverage, French test names). Confirm scope, then add `vitest` (dev) + the `"test": "vitest run"` script (+ an optional `vitest.config.ts`).
 

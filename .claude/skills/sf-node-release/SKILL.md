@@ -29,6 +29,8 @@ Load context: `@references/rules/versioning.md` (+ `@references/rules/verificati
 
 ## Step 1 — Read the current state
 
+Run `node "${CLAUDE_SKILL_DIR}/../../scripts/bump-release.mjs" <project-root>` (read-only): its JSON gives the current version, the inferred increment, the three candidate versions and the entry count per category, which covers steps 1 to 3 below; exit 2 = changelog absent (route as in item 1) or version unreadable, exit 3 = nothing to release (step 2). If Node is not available or the script exits 4, read by hand:
+
 1. Read `docs/release/CHANGELOG.md`.
    - **Absent** → the tool predates the changelog system. Stop and route to `/sf-node-load-project` (it proposes the retroactive initialization). Do not create it here.
    - Present → read the `## [Unreleased]` section and the current top released version.
@@ -56,7 +58,7 @@ Show the accumulated `[Unreleased]` entries above the question so the user decid
 
 ## Step 4 — Apply the release
 
-On confirmation, using the chosen version `NEW` and the session date `<YYYY-MM-DD>`:
+On confirmation, using the chosen version `NEW` and the session date `<YYYY-MM-DD>`, run `node "${CLAUDE_SKILL_DIR}/../../scripts/bump-release.mjs" <project-root> <major|minor|patch|NEW> --date <YYYY-MM-DD>`: it applies items 1 to 4 below, lists the modified files on stderr and prints the released block on stdout (the release note of step 5). If Node is not available or the script exits 4, apply them by hand:
 
 1. In `docs/release/CHANGELOG.md`: rename `## [Unreleased]` content into a new block `## [NEW] - <YYYY-MM-DD>` (keep the category order Added/Changed/Fixed/Removed/Security), and insert a fresh empty `## [Unreleased]` above it.
 2. Bump the **canonical** version: `package.json` `"version"` → `NEW`. **That is the only version to write** — `src/config.ts` `APP_VERSION` is imported from `package.json` (`import { version } …`), so it follows automatically; there is nothing else to sync (`@references/rules/config.md`, `@references/rules/versioning.md`).

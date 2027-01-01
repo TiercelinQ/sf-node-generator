@@ -34,9 +34,9 @@ Map the chosen option to the routing below; a pasted SESSION block still trigger
 
 **2 — Resume**: ask for the SESSION file path (`docs/sessions/SESSION_[tool]_S[N].md`), read it fully (native `Read` tool, never `cat` — Windows-compatible). The project root is the folder containing `docs/` (two levels up from the SESSION file); confirm it. Then apply the resume protocol:
 
-1. Read the SESSION block fully.
-2. Reply: `Resuming [tool] — [next phase] | Batch [X/total] | Open points: [list or "none"]`
-3. Chain immediately without re-asking resolved questions.
+1. Read the SESSION block fully, then the active plan it names (`Active plan`): the plan file, not the session, is the source of the progress.
+2. Reply: `Resuming [tool] - [next phase] | Plan [NNN-<type>-<slug>] at [T<n>.<m>] ([ticked/total]) | Open points: [list or "none"]` (`Plan none` before Phase 5).
+3. Chain immediately without re-asking resolved questions: an active `create` plan resumes with `/sf-node-p5-development`, a `feature`, `fix` or `refactor` plan with the skill that owns its type, otherwise the next phase.
 
 If a SESSION block is pasted directly into the message: apply the resume protocol without showing the menu.
 

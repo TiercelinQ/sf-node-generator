@@ -1,7 +1,7 @@
 ---
 name: sf-node-p1-scoping
-description: Phase 1 of the sf-node CLI generation cycle — scoping in 4 user-facing questions (coupling mode, output formats, tests, execution modes) plus stated framework defaults (execution shape, distribution, config strategy — overridable on request), calibration announcement (number of batches), and writing of the scoping spec.
-model: claude-opus-5-5
+description: Phase 1 of the sf-node CLI generation cycle — scoping in 4 user-facing questions (coupling mode, output formats, tests, execution modes) plus stated framework defaults (execution shape, distribution, config strategy — overridable on request), project folder creation, and writing of the scoping spec.
+model: claude-sonnet-5-5
 effort: high
 ---
 
@@ -35,7 +35,7 @@ Start with the objective, then establish the project name and root (name → loc
 
 - **Tool name** — propose 2-4 candidate names derived from the objective, **in kebab-case** (e.g. `sf-export`, `org-audit`), the recommended one first, with `AskUserQuestion` (the **Other** option carries a custom name as free-form text). This **single name** is used for **both** the project directory and the `bin` — no second naming question. Phase 2 confirms it and lets the user adjust the `bin` only if they want it to differ from the folder.
 - **Location** — free-form text: `Parent folder where to create the project? (path, e.g. C:\projects)`.
-- **Create the folder** — project root = `[parent]\[name]`. Create it, then confirm: `Project root: [path]`. If it already exists and is not empty, warn and ask the user to confirm reuse or pick another name. Store this path as the project root — all generated files and specs (`docs/specs/`) are written there.
+- **Create the folder** — project root = `[parent]\[name]`. If the parent folder does not exist, ask whether to create it (recommended) or to give another path. Create the project folder, then confirm: `Project root: [path]`. If it already exists and is not empty, warn and ask the user to confirm reuse or pick another name. Store this path as the project root — all generated files and specs (`docs/specs/`) are written there.
 
 ### Closed parameters
 
@@ -46,7 +46,7 @@ Start with the objective, then establish the project name and root (name → loc
 2. **`AskUserQuestion` — one call, 4 questions** (each with a recommended option and a one-line consequence so an Apex developer sees what the choice changes):
    - **Coupling mode** (@references/rules/sfdx-project.md · @references/rules/sf-cli.md): `standalone` — reach the org via `sf`, no project folder (recommended unless the objective needs a source tree) · `sfdx-project` — the tool runs inside an `sfdx-project.json` folder and gains `deploy` / `retrieve` / source commands. The detection above sets which is recommended. If `sfdx-project` is chosen, **afterwards** ask the SFDX project folder path as free-form text (`SFDX project folder? (the one holding sfdx-project.json)`), or detect an `sfdx-project.json` under the chosen root.
    - **Output formats** (@references/rules/output.md): `JSON + table` (recommended — JSON to pipe into `jq`/CI, table to read on screen) · `JSON only` · `CSV` · the **Other** option covers `xlsx`, a custom combination, or a multi-select. `AskUserQuestion`'s `multiSelect` may be used to pick several. All four formatters ship in `output/` regardless; the selection only sets the **default `--format`** and the formats surfaced in `--help` / the README.
-   - **Automated tests** (`vitest`, @references/rules/tests.md): `Yes` (recommended — a `test/` suite and one extra delivery batch) · `No` (no test files, one fewer batch).
+   - **Automated tests** (`vitest`, @references/rules/tests.md): `Yes` (recommended - a `test/` suite, written with each command) · `No` (no test files).
    - **Execution modes** (@references/rules/cli.md): `Flags only` - one command with its arguments, or several command lines run one after the other (script, cron, CI); the tool never asks anything in the terminal · `Flags + guided assistant` - the same flags, plus: run with no argument in a terminal, the tool asks a series of questions (inputs, choices, confirmations) and then runs one or several commands for you, so nobody has to write the command line (`@clack/prompts`, always guarded: never asked outside a terminal, never under `--yes`). The detection above sets which one is recommended. Phase 2 then asks which commands form a multi-step flow, and Phase 3 fixes each assistant's questions.
 
 ## 2. Framework-fixed defaults (stated, not asked)
@@ -71,27 +71,21 @@ These three were previously questions. Each has one sensible default for an inte
 
 State them in **one line** (user's language), e.g.: "Défauts appliqués — CLI à sous-commandes, dépôt local, config en cascade `config.ts < .env < flags`. Pour en changer (scripts autonomes, paquet npm/exe, config réduite), dis-le maintenant ; sinon on continue." Only if the user asks to change one do you turn it into an `AskUserQuestion`.
 
-## 3. Provisional calibration — announced at the end of Phase 1
+## 3. Libraries
 
-Apply the CALIBRATION table in `CLAUDE.md` (canonical source) — it holds the size thresholds, the batch counts, and the +1 batch when tests are enabled; do not restate them here. The `sf` runner + starter command group ship in Batch 1; the `output/` formatters and the coupling mode add files and push the size up (no dedicated batch).
-
-Announce (in the user's language):
-
-Provisional calibration: [Small | Medium/Large] — [N] batches (incl. 1 test batch if enabled)
-
-The real command count is not known yet (commands are elicited in Phase 2). The calibration is **confirmed and locked at the end of Phase 2**, on the v1.0 command count.
-
-## 4. Libraries
-
-Any library outside the validated stack is proposed and validated **here** — none can be added later without the deviation protocol (Phase 4). Candidates tied to the answers above:
+Any library outside the validated stack is proposed and validated **here** — none can be added later without the deviation protocol (Phase 4). Ask with `AskUserQuestion` only when the objective implies such a need; otherwise record none. Candidates tied to the answers above:
 
 - a schema/validation lib (`zod`) — otherwise data crossing a trust boundary is validated with hand-written TS type guards (@references/rules/security.md).
 - `@clack/prompts` — only if **Execution modes = Flags + guided assistant** (the execution-modes question).
 
 State the resolved library list (it may be "none beyond the fixed stack").
 
-## 5. Write the spec
+## 4. Write the spec
 
-Write `docs/specs/01-scoping.md` (in the user's language) capturing: objective, **coupling mode** (+ the SFDX project path if `sfdx-project`), output formats (+ the default `--format`), tests (Yes/No), execution modes (`Flags only` | `Flags + guided assistant`), execution shape, distribution, config strategy, the framework-fixed defaults, the validated libraries, and the provisional calibration (size + number of batches — confirmed in Phase 2). If `docs/specs/` does not exist yet, create it (it lives in the generated project root).
+If `docs/specs/01-scoping.md` already exists, ask before overwriting it. Write `docs/specs/01-scoping.md` (in the user's language) capturing: objective, **coupling mode** (+ the SFDX project path if `sfdx-project`), output formats (+ the default `--format`), tests (Yes/No), execution modes (`Flags only` | `Flags + guided assistant`), execution shape, distribution, config strategy, the framework-fixed defaults, and the validated libraries. If `docs/specs/` does not exist yet, create it (it lives in the generated project root).
+
+## 5. Validation
+
+Show the on-screen summary (the parameters written to the spec, one line each, in the user's language), then ask with `AskUserQuestion`: `Validate` (recommended) · `Adjust`. On `Adjust`, collect the change as free text, update the spec, and ask again.
 
 → Chain to `/sf-node-p2-featuring` after validation.

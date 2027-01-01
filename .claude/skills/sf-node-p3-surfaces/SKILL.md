@@ -2,7 +2,7 @@
 name: sf-node-p3-surfaces
 description: Phase 3 of the sf-node generation cycle — map each validated v1.0 command onto its concrete CLI surface (subcommands, positional args, flags, I/O sources, output format, exit codes), grouped confirmation, validated synthesis written to the interface spec before Phase 4.
 model: claude-opus-5-5
-effort: medium
+effort: high
 ---
 
 # /sf-node-p3-surfaces — Surfaces (CLI contract)
@@ -25,9 +25,11 @@ Define, per command, the exact CLI contract: full name, positional args, flags, 
 
 **Phase banner (show first)** — before anything else, output the phase banner as plain Markdown in the user's language, **never inside a code block or fenced block**. Three blocks, each on its own line: (1) H2 heading: Phase 3/5 — Surfaces; (2) progress line: Scoping ✓ · Features ✓ · ▶ Surfaces · Architecture · Development; (3) intent in italics: Map the validated features onto the CLI surface. Use the label `Surfaces` in the progress map. See `## PIPELINE` in `CLAUDE.md`.
 
-**Read `@references/rules/cli.md`, `@references/rules/output.md`, and `@references/rules/config.md` first** (not auto-imported). Read `docs/specs/01-scoping.md` (coupling mode, output formats, execution modes, tests) and `docs/specs/02-featuring.md` (the validated v1.0 commands and, with the guided assistant, the execution flows) for the decisions this phase builds on.
+**Read `@references/rules/cli.md`, `@references/rules/output.md`, and `@references/rules/config.md` first** (not auto-imported). Read `docs/specs/01-scoping.md` (coupling mode, output formats, execution modes, tests) and `docs/specs/02-featuring.md` (the validated v1.0 commands and, with the guided assistant, the execution flows) for the decisions this phase builds on. If one of them is not found, ask for the project folder path as free-form text; if it is still missing, say so and chain to the phase that writes it (`/sf-node-p1-scoping` or `/sf-node-p2-featuring`). Never assume their content.
 
-Based on the commands validated in Phase 2, propose the CLI surface: a **command tree** (groups → verbs) plus a **per-command spec**. The starter `org` group and the `data query` / `data export` demo commands are always part of the tree (`@references/rules/sf-cli.md`). Produce (in the user's language):
+Based on the commands validated in Phase 2, propose the CLI surface: a **command tree** (groups → verbs) plus a **per-command spec**. The starter `org` group and the `data query` / `data export` demo commands are always part of the tree (`@references/rules/sf-cli.md`). Produce (in the user's language) from the template between the two markers; do not output the markers:
+
+<!-- proposal start -->
 
 ## Proposed command surface — [APP_NAME]
 
@@ -102,6 +104,10 @@ Then, for **each** command, a spec block (template below — repeat it for every
 >
 > In `standalone` mode, no `deploy` / `retrieve` command exists.
 
+<!-- proposal end -->
+
+A command that needs a library not listed in `01-scoping.md`: propose it with `AskUserQuestion`; on acceptance record it in `docs/specs/01-scoping.md`, otherwise rework the command with the user.
+
 ## 2. Customization — questions via `AskUserQuestion`
 
 For each question, mark the recommended option `(recommended)`, chosen from the validated command context. Ask with `AskUserQuestion` (clickable options, 2-4 each, built-in **Other** for a custom value; ≤ 4 questions per call — split into several calls). Ask in the user's language. Show only the questions relevant to the validated commands.
@@ -118,7 +124,7 @@ Grouped confirmations (first call, ≤ 4 questions):
 
 The questions of each assistant (the table of the spec block) are proposed by the skill from the command's inputs and adjusted at the synthesis validation, free-form; only closed choices inside them (a `select`, a `confirm` default) use `AskUserQuestion` if the user asks to change them.
 
-Per-command default format (next call(s), one question per data-producing command, batched ≤ 4 per call, split as needed): `table` · `json` · `csv` · `xlsx`. Recommend `table` for interactive reads, and `csv` / `xlsx` to a file for a `data query` written out. (`data export` uses the Bulk API — `csv` / `json` only, always to a file — not the `output/` formatters, so `xlsx` does not apply there.)
+Per-command default format (next call(s), one question per data-producing command, ≤ 4 per call, split as needed): `table` · `json` · `csv` · `xlsx`. Recommend `table` for interactive reads, and `csv` / `xlsx` to a file for a `data query` written out. (`data export` uses the Bulk API — `csv` / `json` only, always to a file — not the `output/` formatters, so `xlsx` does not apply there.)
 
 Command/verb renames beyond the enumerable grouping choice are handled free-form at the synthesis validation, not via `AskUserQuestion`.
 
@@ -126,9 +132,11 @@ Command/verb renames beyond the enumerable grouping choice are handled free-form
 
 Produce the complete synthesis of the validated interface (in the user's language): the command tree, each command's spec block (positional args, per-command flags, input source, output format + destination, exit conditions, execution modes with each assistant's question table and each flow's steps and flags), the global flags table, the `--format`/`--output` convention, and — in `sfdx-project` mode — the `deploy` / `retrieve` surface. Note any deviation from the starter scaffold.
 
-**→ Explicit validation required before Phase 4.**
+**→ Explicit validation required before Phase 4.** Ask with `AskUserQuestion`: `Validate` (recommended) · `Adjust`. On `Adjust`, collect the change as free text, update the synthesis, and ask again.
 
 ## 4. Write the spec
+
+If `docs/specs/03-surfaces.md` already exists, ask before overwriting it.
 
 Once validated, write the synthesis to `docs/specs/03-surfaces.md` (in the user's language).
 

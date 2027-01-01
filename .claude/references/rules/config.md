@@ -27,7 +27,7 @@ export interface AppConfig {
   pageSize: number;
   /** pino level (@references/rules/logging.md). */
   logLevel: LevelWithSilent;
-  /** Absolute path to the `sf` binary; unset → resolved from PATH by cross-spawn (@references/rules/sf-cli.md). */
+  /** Absolute path to the `sf` binary; unset → resolved from PATH by the runner (@references/rules/sf-cli.md). */
   sfPath?: string;
 }
 

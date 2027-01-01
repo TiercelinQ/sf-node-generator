@@ -55,7 +55,7 @@ If disabled:
 
 ## Runner test pattern (mandatory)
 
-Mock `cross-spawn`; drive a fake child (an `EventEmitter` with `stdout` / `stderr` sub-emitters) to exercise each parse branch. No process is spawned.
+Mock `cross-spawn`; drive a fake child (an `EventEmitter` with `stdout` / `stderr` sub-emitters) to exercise each parse branch. No process is spawned. The injected binary is a path (`/opt/sf`): a bare `sf` would be searched in the PATH of the machine that runs the tests (`findOnPath`, `@references/rules/sf-cli.md`).
 
 ```ts
 import { EventEmitter } from "node:events";
@@ -79,18 +79,22 @@ describe("sf/runner", () => {
   it("passe un tableau d'arguments terminé par --json", async () => {
     const child = fakeChild();
     vi.mocked(spawn).mockReturnValue(child as never);
-    const p = new SfRunner(() => "sf").run(["org", "list"]);
+    const p = new SfRunner(() => "/opt/sf").run(["org", "list"]);
     child.stdout.emit("data", JSON.stringify({ status: 0, result: [] }));
     child.emit("close", 0);
     const res = await p;
     expect(res.ok).toBe(true);
-    expect(spawn).toHaveBeenCalledWith("sf", ["org", "list", "--json"]);
+    // read the call field by field: a failed toHaveBeenCalledWith would print the whole environment in the test log
+    const [bin, args, options] = vi.mocked(spawn).mock.calls[0];
+    expect(bin).toBe("/opt/sf");
+    expect(args).toEqual(["org", "list", "--json"]);
+    expect(options?.env?.NoDefaultCurrentDirectoryInExePath).toBe("1");
   });
 
   it("mappe un status non zero en erreur", async () => {
     const child = fakeChild();
     vi.mocked(spawn).mockReturnValue(child as never);
-    const p = new SfRunner(() => "sf").run(["data", "query", "--query", "SELECT Id FROM Account"]);
+    const p = new SfRunner(() => "/opt/sf").run(["data", "query", "--query", "SELECT Id FROM Account"]);
     child.stdout.emit("data", JSON.stringify({ status: 1, name: "InvalidQuery", message: "MALFORMED" }));
     child.emit("close", 1);
     const res = await p;
@@ -102,7 +106,7 @@ describe("sf/runner", () => {
   it("mappe un ENOENT en SfCliNotFoundError", async () => {
     const child = fakeChild();
     vi.mocked(spawn).mockReturnValue(child as never);
-    const p = new SfRunner(() => "sf").run(["org", "list"]);
+    const p = new SfRunner(() => "/opt/sf").run(["org", "list"]);
     const enoent: NodeJS.ErrnoException = new Error("spawn sf ENOENT");
     enoent.code = "ENOENT";
     child.emit("error", enoent);
@@ -114,7 +118,7 @@ describe("sf/runner", () => {
   it("mappe une sortie illisible en erreur", async () => {
     const child = fakeChild();
     vi.mocked(spawn).mockReturnValue(child as never);
-    const p = new SfRunner(() => "sf").run(["org", "list"]);
+    const p = new SfRunner(() => "/opt/sf").run(["org", "list"]);
     child.stdout.emit("data", "not json");
     child.emit("close", 0);
     expect((await p).ok).toBe(false);
@@ -122,7 +126,7 @@ describe("sf/runner", () => {
 
   it("garde une commande trop longue sans lancer sf", async () => {
     // small injected budget forces the guard; the platform default (win32 6000 / else 100000) is not needed for the test
-    const res = await new SfRunner(() => "sf", 50).run(["data", "query", "--query", "SELECT " + "Id,".repeat(50)]);
+    const res = await new SfRunner(() => "/opt/sf", 50).run(["data", "query", "--query", "SELECT " + "Id,".repeat(50)]);
     expect(res.ok).toBe(false);
     if (!res.ok) expect(res.error.message).toMatch(/trop longue|too long/i);
     expect(spawn).not.toHaveBeenCalled();   // the guard returns before spawning
@@ -130,15 +134,16 @@ describe("sf/runner", () => {
 });
 ```
 
-For the spill path, add `vi.mock("node:fs/promises", () => ({ mkdtemp: vi.fn(async () => "/tmp/sf-node-x"), writeFile: vi.fn(async () => {}), rm: vi.fn(async () => {}) }))` at file top, then:
+For the spill path, add `vi.mock("node:fs/promises", () => ({ mkdtemp: vi.fn(async () => "/tmp/sf-node-x"), writeFile: vi.fn(async () => {}), rm: vi.fn(async () => {}) }))` at file top, then, inside the same `describe`:
 
 ```ts
 it("bascule une SOQL trop longue sur --file (fichier temporaire)", async () => {
   const child = fakeChild();
   vi.mocked(spawn).mockReturnValue(child as never);
-  const runner = new SfRunner(() => "sf", 50);   // tiny budget → force the spill
+  const runner = new SfRunner(() => "/opt/sf", 150);   // the inline form overflows, the file form fits
   const p = runner.runWithLargeArg(["data", "query"],
     { inlineFlag: "--query", fileFlag: "--file", value: "SELECT " + "Id,".repeat(50), ext: ".soql" });
+  await vi.waitFor(() => expect(spawn).toHaveBeenCalled());   // the temp file is written before the spawn
   child.stdout.emit("data", JSON.stringify({ status: 0, result: { records: [] } }));
   child.emit("close", 0);
   await p;

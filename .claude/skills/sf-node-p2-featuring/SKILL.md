@@ -31,7 +31,7 @@ Read `docs/specs/01-scoping.md` first (objective + locked parameters: coupling m
 
 The tool name was already chosen in Phase 1 (it named the project folder). **By default the `bin` = that same name** — do not re-ask it. State it in one line: `Tool name / bin: [name] (from Phase 1). Keep it, or set a different bin name?` Only if the user wants the `bin` to differ from the folder do you offer candidates with `AskUserQuestion` (kebab-case; **Other** carries a custom name as free-form text — no recommended mark, the name is the user's call). The resolved name feeds the sheet, the spec, and `APP_NAME` / the `bin` downstream (`src/config.ts`, `package.json`).
 
-**Identifier vs display name — no spaces in the identifier.** The candidates are already **space-free** (kebab-case, the `bin` convention). A free-typed name with spaces is **normalized** into the space-free technical identifier (spaces removed or replaced with a hyphen) before it feeds `APP_NAME` / the `bin` downstream — the `SESSION_[tool]_S[N].md` filename, the `[TOOL]_DEBUG` env var (`@rules/logging.md`), and log/export file names all assume it. When a display name with spaces matters (README title), record both in the sheet and the spec.
+**Identifier vs display name — no spaces in the identifier.** The candidates are already **space-free** (kebab-case, the `bin` convention). A free-typed name with spaces is **normalized** into the space-free technical identifier (spaces removed or replaced with a hyphen) before it feeds `APP_NAME` / the `bin` downstream — the `SESSION_[tool]_S[N].md` filename, the `[TOOL]_DEBUG` env var (`@references/rules/logging.md`), and log/export file names all assume it. When a display name with spaces matters (README title), record both in the sheet and the spec.
 
 ### Step 2 — Command elicitation (iterative)
 
@@ -39,8 +39,8 @@ A **command** is a unit of work exposed on the CLI surface (`org list`, `data ex
 
 > The **starter scaffold** already ships baseline commands — present them as included, and elicit only the commands built on top:
 >
-> - the **`org` group** (`list` / `use` / `login` / `logout`) + the **`data query` / `data export`** command (@rules/sf-cli.md) in every tool;
-> - the **`deploy` / `retrieve`** group additionally when the coupling mode is `sfdx-project` (@rules/sfdx-project.md).
+> - the **`org` group** (`list` / `use` / `login` / `logout`) + the **`data query` / `data export`** command (@references/rules/sf-cli.md) in every tool;
+> - the **`deploy` / `retrieve`** group additionally when the coupling mode is `sfdx-project` (@references/rules/sfdx-project.md).
 
 ### Step 3 — MoSCoW prioritization
 
@@ -61,7 +61,7 @@ A **flow** is a command that chains several steps in one run (collect the inputs
    - **Step selection**: `Run all or pick some steps (recommended)` - Phase 3 adds `--only` / `--skip` and a first assistant question "everything, or choose the steps" · `Always all steps`.
    - **Repeat**: `Offer to repeat on another item` · `Single pass`. Recommend from the objective (the same action applied to several items).
    - **Dry run**: `Dry run before the real run` · `No dry run`. Recommend `Dry run` only if the objective involves an effect that is hard to undo.
-3. A flow is **one command** that calls **one flow service**; the steps are the services it composes (`@rules/architecture.md`). A command that is not a flow stays one command, one service.
+3. A flow is **one command** that calls **one flow service**; the steps are the services it composes (`@references/rules/architecture.md`). A command that is not a flow stays one command, one service.
 
 ### Step 5 — Synthesis sheet
 

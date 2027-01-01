@@ -29,7 +29,7 @@ If the project root has not been provided in this flow, first ask: `Project root
 
 If no contract is known: stop and ask for `/sf-node-load-project`.
 
-**Load context**: read `docs/specs/04-architect.md` (locked contract), then `@rules/architecture.md` · `@rules/cli.md` · `@rules/errors.md` · `@rules/config.md` · `@rules/security.md` · `@rules/sf-cli.md` · `@rules/output.md` · `@rules/logging.md` · `@rules/sfdx-project.md` (if the coupling mode is `sfdx-project`) · `@rules/tests.md` (if tests are enabled) · `@rules/versioning.md` · `@rules/verification.md` (not auto-imported). For any `sf`-related change, read `sf-cli-reference/INDEX.md` then the matching section file **before** writing a single command/flag.
+**Load context**: read `docs/specs/04-architect.md` (locked contract), then `@references/rules/architecture.md` · `@references/rules/cli.md` · `@references/rules/errors.md` · `@references/rules/config.md` · `@references/rules/security.md` · `@references/rules/sf-cli.md` · `@references/rules/output.md` · `@references/rules/logging.md` · `@references/rules/sfdx-project.md` (if the coupling mode is `sfdx-project`) · `@references/rules/tests.md` (if tests are enabled) · `@references/rules/versioning.md` · `@references/rules/verification.md` (not auto-imported). For any `sf`-related change, read `sf-cli-reference/INDEX.md` then the matching section file **before** writing a single command/flag.
 
 ## Step 1 — Light feature scoping
 
@@ -53,7 +53,7 @@ Mark a `(recommended)` option for each closed question, inferred from the existi
 Decide before writing anything:
 
 - **In-contract** — a subcommand within an existing group, a new typed helper whose command/flags are verified against `sf-cli-reference/`, output routed through the `output/` formatters, a new non-secret config key. Proceed to the diff as a straightforward addition.
-- **Guided assistant** - when the project's Execution modes = `Flags + guided assistant` (read it in `docs/specs/01-scoping.md`), a new command also declares in the diff whether it gets an assistant (`src/prompts/<group>.prompts.ts`: the question table and the equivalent flag of each question, `@rules/cli.md`) and whether it is a flow (a flow service composing step services). With `Flags only`, adding an assistant is a **deviation** (new dependency `@clack/prompts`, new `src/prompts/`): declare it and wait for validation.
+- **Guided assistant** - when the project's Execution modes = `Flags + guided assistant` (read it in `docs/specs/01-scoping.md`), a new command also declares in the diff whether it gets an assistant (`src/prompts/<group>.prompts.ts`: the question table and the equivalent flag of each question, `@references/rules/cli.md`) and whether it is a flow (a flow service composing step services). With `Flags only`, adding an assistant is a **deviation** (new dependency `@clack/prompts`, new `src/prompts/`): declare it and wait for validation.
 - **Deviation** — a new domain beyond `service + command group`, a new dependency, a new coupling-mode behavior, a spawn outside the runner, a second file for one domain, or anything the locked contract does not cover. **STOP → declare the deviation in the diff, explain why → wait for validation before writing.** Never exceed the contract silently. **The diff + validation IS the protocol.**
 
 ## Step 3 — Architectural contract diff
@@ -90,7 +90,7 @@ Produce (in the user's language):
 
 ## Step 4 — Application — strict rules
 
-- Fully respect `@rules/architecture.md`, `@rules/cli.md`, `@rules/errors.md`, `@rules/config.md`, `@rules/security.md`, `@rules/sf-cli.md`, `@rules/output.md`, `@rules/logging.md`, `@rules/sfdx-project.md` (if applicable), `@rules/tests.md`, `@rules/verification.md`, `@rules/readme.md`.
+- Fully respect `@references/rules/architecture.md`, `@references/rules/cli.md`, `@references/rules/errors.md`, `@references/rules/config.md`, `@references/rules/security.md`, `@references/rules/sf-cli.md`, `@references/rules/output.md`, `@references/rules/logging.md`, `@references/rules/sfdx-project.md` (if applicable), `@references/rules/tests.md`, `@references/rules/verification.md`, `@references/rules/readme.md`.
 - No modification not listed in the validated diff. No opportunistic improvement of adjacent code (that is `/sf-node-refactor-code`, on request).
 - Implementation across the layers (a new command usually touches command + service, plus a helper if it needs a new `sf` call):
   - **Service** (`services/<domain>.service.ts`): business logic; returns `Result<T>` or raises a named error (`src/errors.ts`). Never imports `commander`, never calls `process.exit`, never formats output.
@@ -111,7 +111,7 @@ Deliver each created/modified file as a complete block, written to disk. If test
 
 ## Step 5b — Changelog entry
 
-After the feature is delivered, append an entry under `## [Unreleased]` in `docs/release/CHANGELOG.md` (`@rules/versioning.md`) — **in English**, no version bump:
+After the feature is delivered, append an entry under `## [Unreleased]` in `docs/release/CHANGELOG.md` (`@references/rules/versioning.md`) — **in English**, no version bump:
 
 - `### Added` — the new command/capability, one concise line (add a `### Changed` line too if it alters existing behavior).
 - If the change is backward-incompatible (a renamed/removed command or flag, a changed exit-code or `stdout` shape, a changed default), mark it `**BREAKING:**` (drives a MAJOR at release).
@@ -121,12 +121,12 @@ Do **not** bump the version — that happens at `/sf-node-release`. Mention it o
 
 ## Step 6 — Anomaly
 
-If the user reports an anomaly after delivery, apply the `@rules/architecture.md` cleanup protocol then offer `Do you want to remember this point? /sf-node-save-memory`.
+If the user reports an anomaly after delivery, apply the `@references/rules/architecture.md` cleanup protocol then offer `Do you want to remember this point? /sf-node-save-memory`.
 
 ## Anti-patterns — what NOT to do
 
 - **Do not** write anything not listed in the validated diff, or improve adjacent code (that is `/sf-node-refactor-code`, on request).
-- **Do not** call `sf` / `cross-spawn` outside `src/sf/runner.ts` (no spawn in a service/command), or invent a command/flag not in `sf-cli-reference/` — see `@rules/sf-cli.md`.
+- **Do not** call `sf` / `cross-spawn` outside `src/sf/runner.ts` (no spawn in a service/command), or invent a command/flag not in `sf-cli-reference/` — see `@references/rules/sf-cli.md`.
 - **Do not** put business logic in a command or a formatter, or format inside a service.
 - **Do not** `console.log` a dataset — route it through `output/` with an explicit `{ format, destination }`.
 - **Do not** write data to stdout mixed with logs, or a log/human message to stdout — stdout is data only, stderr carries logs + messages.
@@ -137,7 +137,7 @@ If the user reports an anomaly after delivery, apply the `@rules/architecture.md
 
 ## Verification
 
-Apply `@rules/verification.md` (§A executable + §B static — a failing check is blocking; security checks are not optional). Key points: created/modified files match the validated diff; every new command is registered in `cli.ts`, dispatches to a service, and renders through an `output/` formatter (no orphan command, no unreachable service); every helper's command/flags are traceable to a `sf-cli-reference/` section; the `Result` flows end to end to the right exit code (`error` → 1, `warning` → 0, `ValidationError` → 2); stdout = data / stderr = logs; no import regression (existing files stay functional and unidirectional); smoke `node dist/cli.js --help` / `--version`; if tests, `npm test` exit 0 on the **whole** project. Then apply `@rules/readme.md` — regenerate the README if the change touched a documented aspect (a command/subcommand, a flag, a config key, a dependency, the tree, the coupling mode).
+Apply `@references/rules/verification.md` (§A executable + §B static — a failing check is blocking; security checks are not optional). Key points: created/modified files match the validated diff; every new command is registered in `cli.ts`, dispatches to a service, and renders through an `output/` formatter (no orphan command, no unreachable service); every helper's command/flags are traceable to a `sf-cli-reference/` section; the `Result` flows end to end to the right exit code (`error` → 1, `warning` → 0, `ValidationError` → 2); stdout = data / stderr = logs; no import regression (existing files stay functional and unidirectional); smoke `node dist/cli.js --help` / `--version`; if tests, `npm test` exit 0 on the **whole** project. Then apply `@references/rules/readme.md` — regenerate the README if the change touched a documented aspect (a command/subcommand, a flag, a config key, a dependency, the tree, the coupling mode).
 
 ## When the user asks something adjacent
 

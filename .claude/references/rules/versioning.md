@@ -38,7 +38,7 @@ A **breaking change** (incompatible with the previous version) is marked with a 
 ## Version source — single source, `APP_VERSION` auto-derived
 
 - **Canonical**: `package.json` `"version"`.
-- **Derived (nothing to mirror)**: `src/config.ts` `APP_VERSION` is imported from `package.json` (`import { version } from "../package.json"`), so it **always equals** the canonical version automatically. `/sf-node-release` bumps `package.json` `"version"` **only** — there is no second location to write and nothing to keep in sync (`@rules/config.md`). `--version` reads `APP_VERSION`, i.e. the same literal.
+- **Derived (nothing to mirror)**: `src/config.ts` `APP_VERSION` is imported from `package.json` (`import { version } from "../package.json"`), so it **always equals** the canonical version automatically. `/sf-node-release` bumps `package.json` `"version"` **only** — there is no second location to write and nothing to keep in sync (`@references/rules/config.md`). `--version` reads `APP_VERSION`, i.e. the same literal.
 - The version at the **top released block** of `docs/release/CHANGELOG.md` must match the canonical version. Between releases, `[Unreleased]` sits above it and carries the pending entries.
 
 ## SemVer mapping (per maintenance operation)
@@ -67,10 +67,10 @@ The inferred increment is **proposed** to the user (`AskUserQuestion`, inferred 
 The **CLI contract is the public API** — anything a script, a pipe, or a scheduled job depends on. A change is breaking when it breaks a caller written against the previous version:
 
 - A **command or flag renamed or removed** (a downstream `mytool org list …` invocation stops working).
-- A change to **exit-code semantics** (`0` success · `1` runtime error · `2` usage/validation) — a scheduler's success/failure alerting is keyed on the code (`@rules/cli.md`).
+- A change to **exit-code semantics** (`0` success · `1` runtime error · `2` usage/validation) — a scheduler's success/failure alerting is keyed on the code (`@references/rules/cli.md`).
 - A change to the **`stdout` data format/shape** (a renamed/removed field, a different JSON/CSV structure) that breaks a downstream pipe (`… --format json | jq …`).
 - A change to an **existing command's default behavior** (a default flag value, the default output format/destination, a default org resolution).
-- A **removed or renamed config key** (`.env` variable / CLI flag) a caller relied on (`@rules/config.md`).
+- A **removed or renamed config key** (`.env` variable / CLI flag) a caller relied on (`@references/rules/config.md`).
 
 ## Anti-patterns — what NOT to do
 
@@ -83,4 +83,4 @@ The **CLI contract is the public API** — anything a script, a pipe, or a sched
 
 ## Integrity verification
 
-Detailed in `@rules/verification.md`. Key points: `docs/release/CHANGELOG.md` present and Keep a Changelog-shaped (English); the top released version matches `package.json` `"version"` (and therefore `src/config.ts` `APP_VERSION`, which is derived from it — no separate mirror to check); every maintenance change added an `[Unreleased]` entry in the right category (no silent change); after a release, `[Unreleased]` is reset empty and the cut block carries the correct version + date.
+Detailed in `@references/rules/verification.md`. Key points: `docs/release/CHANGELOG.md` present and Keep a Changelog-shaped (English); the top released version matches `package.json` `"version"` (and therefore `src/config.ts` `APP_VERSION`, which is derived from it — no separate mirror to check); every maintenance change added an `[Unreleased]` entry in the right category (no silent change); after a release, `[Unreleased]` is reset empty and the cut block carries the correct version + date.

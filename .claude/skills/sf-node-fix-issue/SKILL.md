@@ -13,7 +13,7 @@ Debugger — find the root cause and fix it cleanly, never paper over it.
 
 ## Goal
 
-Resolve the failure so the relevant `@rules/verification.md` checks pass, with the minimum correct change.
+Resolve the failure so the relevant `@references/rules/verification.md` checks pass, with the minimum correct change.
 
 ## Deliverable
 
@@ -34,7 +34,7 @@ Read the actual error before touching code (command output, stack trace, the pin
 
 ### 2. Build failure (`npm run build` tsup / `npm run dev` tsx)
 
-- tsup error → an import path, a `.js` extension on a relative import (forbidden under `moduleResolution: "bundler"`), or a TS error surfacing at build — trace to the declaration. The bundle is `dist/cli.js` with a shebang (`banner.js`, `@rules/config.md`).
+- tsup error → an import path, a `.js` extension on a relative import (forbidden under `moduleResolution: "bundler"`), or a TS error surfacing at build — trace to the declaration. The bundle is `dist/cli.js` with a shebang (`banner.js`, `@references/rules/config.md`).
 - The bin is not executable / missing shebang → check `tsup.config.ts` `banner: { js: "#!/usr/bin/env node" }`.
 
 ### 3. Runtime exception
@@ -46,22 +46,22 @@ Read the actual error before touching code (command output, stack trace, the pin
 - `ENOENT` on spawn → `sf` not installed or not on PATH; point to the install + `SF_CLI_PATH` / `--sf-cli-path` (config `sfPath`). Confirm the runner uses `cross-spawn` (a bare `node:child_process.spawn` fails on the Windows `sf.cmd` shim).
 - Non-JSON / unreadable output → CLI version drift or a call missing `--json` (the runner appends it); verify the flags against the matching `sf-cli-reference/` section (`sf <cmd> --help`).
 - `status !== 0` in the envelope → read `message` / `name`, map it to a `Result` error (`kind: "error"`); the command surfaces it on stderr + exit 1; never throw across a layer.
-- An invented / misremembered flag → look it up in the catalog section; never guess. See `@rules/sf-cli.md`.
-- A Salesforce error in the envelope (an Apex exception, a DML `StatusCode` like `FIELD_CUSTOM_VALIDATION_EXCEPTION`, a `LimitException`, a compile error) → interpret it via `sf-cli-reference/apex-errors.md` to find the root cause (validation rule, missing FLS, SOQL-in-loop, mixed DML…) and craft a clear message (`@rules/errors.md`); keep the raw code in `detail`.
+- An invented / misremembered flag → look it up in the catalog section; never guess. See `@references/rules/sf-cli.md`.
+- A Salesforce error in the envelope (an Apex exception, a DML `StatusCode` like `FIELD_CUSTOM_VALIDATION_EXCEPTION`, a `LimitException`, a compile error) → interpret it via `sf-cli-reference/apex-errors.md` to find the root cause (validation rule, missing FLS, SOQL-in-loop, mixed DML…) and craft a clear message (`@references/rules/errors.md`); keep the raw code in `detail`.
 
-### 5. Security gap (`@rules/security.md` — never "acceptable for now")
+### 5. Security gap (`@references/rules/security.md` — never "acceptable for now")
 
 - A spawn outside `src/sf/runner.ts`, a concatenated shell string / `shell: true`, a user value spliced into a command string, `node:child_process` used directly → route through the runner with an args array (discrete user values).
 - A token/secret written to `.env` / `config.ts` / a log / a `Result` `message`/`detail` → remove it; `sf` keychain only, a non-secret alias at most.
 - A path from input (`--output`, `EXPORT_DIR`, an import file, an Apex `--file`) used without the under-base-dir confinement (`resolveWithin`) → add the check (no traversal, no absolute escape). External data used without validating from `unknown` → add the type guard.
 
-### 6. Exit-code / stdout-stderr desync (the CLI I/O contract, `@rules/cli.md`)
+### 6. Exit-code / stdout-stderr desync (the CLI I/O contract, `@references/rules/cli.md`)
 
 - Wrong exit code → the mapping is `warning → 0` / `error → 1` for a returned `Result`, and `toExitCode` (`ValidationError` / commander usage → 2, else 1) for a thrown error, **at the `cli.ts` boundary**. A scattered magic exit number or a `process.exit` outside `cli.ts` is the bug (a command sets `process.exitCode`).
 - Data on stderr, or a log / human message on stdout → stdout is **data only** (the `output/` formatter's bytes); stderr carries pino logs + the one-line human message. A `console.log` in delivered code is a defect (only `log.*`).
-- A dataset emitted with `console.log(JSON.stringify(...))` → route it through `formatOutput(...)` (`@rules/output.md`).
+- A dataset emitted with `console.log(JSON.stringify(...))` → route it through `formatOutput(...)` (`@references/rules/output.md`).
 
-### 7. sfdx-project mode (only if the coupling mode is `sfdx-project`, `@rules/sfdx-project.md`)
+### 7. sfdx-project mode (only if the coupling mode is `sfdx-project`, `@references/rules/sfdx-project.md`)
 
 - A missing / invalid `sfdx-project.json` not failing fast → resolve the project once at startup in `cli.ts`, map absence to `ProjectNotFoundError` + a non-zero exit. A hardcoded `force-app` → read `packageDirectories` (honor the `default`). A project-scoped command reaching a `standalone` tool → the mode guard.
 
@@ -71,14 +71,14 @@ Read the actual error before touching code (command output, stack trace, the pin
 2. Classify with the tree above; read both the failing site and the declaration it depends on.
 3. **Ask: "knowing what I know now, what is the clean fix?"** Implement that, not the quickest patch. If the clean fix is larger than expected, say so before applying.
 4. Apply the minimum correct change. Respect the layers, the contract (`docs/specs/04-architect.md`), and the security rules.
-5. **Verify**: re-run `@rules/verification.md §A` for the affected area (typecheck, lint, build, smoke `--help` / `--version`; `npm test` if tests exist); confirm the targeted failure is gone and nothing else broke. Then apply `@rules/readme.md` — if the fix changed a documented aspect (a command, flag, config key, dependency, tree, coupling mode), regenerate the README. A purely internal fix does not trigger a refresh.
-6. **Changelog**: append a `### Fixed` entry under `## [Unreleased]` in `docs/release/CHANGELOG.md` (`@rules/versioning.md`) — in English, one concise line, no version bump (the bump happens at `/sf-node-release`). If the file is absent (legacy tool), skip silently and suggest `/sf-node-load-project` to initialize it. Skip for a non-code fix with no user-visible effect (e.g. a doc typo).
-7. If it took several attempts: produce the **cleanup report** (`@rules/architecture.md` — list every dead element added during failed attempts), then offer `Do you want to remember this point? /sf-node-save-memory`.
+5. **Verify**: re-run `@references/rules/verification.md §A` for the affected area (typecheck, lint, build, smoke `--help` / `--version`; `npm test` if tests exist); confirm the targeted failure is gone and nothing else broke. Then apply `@references/rules/readme.md` — if the fix changed a documented aspect (a command, flag, config key, dependency, tree, coupling mode), regenerate the README. A purely internal fix does not trigger a refresh.
+6. **Changelog**: append a `### Fixed` entry under `## [Unreleased]` in `docs/release/CHANGELOG.md` (`@references/rules/versioning.md`) — in English, one concise line, no version bump (the bump happens at `/sf-node-release`). If the file is absent (legacy tool), skip silently and suggest `/sf-node-load-project` to initialize it. Skip for a non-code fix with no user-visible effect (e.g. a doc typo).
+7. If it took several attempts: produce the **cleanup report** (`@references/rules/architecture.md` — list every dead element added during failed attempts), then offer `Do you want to remember this point? /sf-node-save-memory`.
 
 ## Anti-patterns — what NOT to do
 
 - **Do not** silence a typecheck/lint finding with `as any` / `// eslint-disable` instead of fixing the cause.
-- **Do not** weaken security to make an error disappear (a shell string, a spawn outside the runner, a logged secret) — fix the actual cause within `@rules/security.md`.
+- **Do not** weaken security to make an error disappear (a shell string, a spawn outside the runner, a logged secret) — fix the actual cause within `@references/rules/security.md`.
 - **Do not** wrap a bug in a `try/catch {}` that hides it — a non-re-throwing catch calls `log.error({ err }, …)`.
 - **Do not** route data to stdout mixed with logs, or hardcode an exit code as a magic number — the boundary owns the mapping.
 - **Do not** invent an `sf` flag to make a call pass — verify against `sf-cli-reference/`.
@@ -89,4 +89,4 @@ Read the actual error before touching code (command output, stack trace, the pin
 ## When the user asks something adjacent
 
 - **"Just make the error go away"** → the error is a symptom; explain you are fixing the cause. A genuine temporary silence is explicit and flagged as debt.
-- **"It's slow / OOMs on a big export"** → not a crash; prefer the `bulkExport` helper (`sf data export bulk`, server-side pagination) or a streaming formatter (`csv` / `xlsx` to a file) over an in-memory `query` — handle as a finalization or `/sf-node-refactor-code` item, on request (`@rules/output.md`).
+- **"It's slow / OOMs on a big export"** → not a crash; prefer the `bulkExport` helper (`sf data export bulk`, server-side pagination) or a streaming formatter (`csv` / `xlsx` to a file) over an in-memory `query` — handle as a finalization or `/sf-node-refactor-code` item, on request (`@references/rules/output.md`).

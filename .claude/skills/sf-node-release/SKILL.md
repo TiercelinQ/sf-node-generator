@@ -25,7 +25,7 @@ Updated `docs/release/CHANGELOG.md` (a new released block + reset `[Unreleased]`
 
 The project must be loaded (`/sf-node-load-project`, OR `docs/specs/04-architect.md` / README present). If the project root has not been provided in this flow, first ask: `Project root? (folder path)`.
 
-Load context: `@rules/versioning.md` (+ `@rules/verification.md`).
+Load context: `@references/rules/versioning.md` (+ `@references/rules/verification.md`).
 
 ## Step 1 — Read the current state
 
@@ -40,7 +40,7 @@ If `[Unreleased]` has no entry: tell the user there is nothing to release (curre
 
 ## Step 3 — Infer and propose the increment
 
-Apply the inference of `@rules/versioning.md`:
+Apply the inference of `@references/rules/versioning.md`:
 
 1. Any `**BREAKING:**` marker or a `Removed` entry → **MAJOR**.
 2. Else any `Added` entry → **MINOR**.
@@ -48,7 +48,7 @@ Apply the inference of `@rules/versioning.md`:
 
 Compute the three candidate versions from the current one. Ask with `AskUserQuestion` (single question), the inferred increment **first and marked `(recommended)`**:
 
-- `MAJOR → <x+1>.0.0` — [what counts as breaking for a CLI tool, per `@rules/versioning.md`: a renamed/removed command or flag, a changed exit-code semantics, a changed `stdout` data shape, a changed default behavior, a removed config key]
+- `MAJOR → <x+1>.0.0` — [what counts as breaking for a CLI tool, per `@references/rules/versioning.md`: a renamed/removed command or flag, a changed exit-code semantics, a changed `stdout` data shape, a changed default behavior, a removed config key]
 - `MINOR → <x>.<y+1>.0` — new backward-compatible command(s)/capability
 - `PATCH → <x>.<y>.<z+1>` — fixes / internal changes only
 
@@ -59,13 +59,13 @@ Show the accumulated `[Unreleased]` entries above the question so the user decid
 On confirmation, using the chosen version `NEW` and the session date `<YYYY-MM-DD>`:
 
 1. In `docs/release/CHANGELOG.md`: rename `## [Unreleased]` content into a new block `## [NEW] - <YYYY-MM-DD>` (keep the category order Added/Changed/Fixed/Removed/Security), and insert a fresh empty `## [Unreleased]` above it.
-2. Bump the **canonical** version: `package.json` `"version"` → `NEW`. **That is the only version to write** — `src/config.ts` `APP_VERSION` is imported from `package.json` (`import { version } …`), so it follows automatically; there is nothing else to sync (`@rules/config.md`, `@rules/versioning.md`).
-3. Update the README **title line** to the new version: `# [TOOL_NAME] — v[NEW]` — a **targeted edit** of that single line, never a full README regeneration (`@rules/readme.md §When to refresh`).
+2. Bump the **canonical** version: `package.json` `"version"` → `NEW`. **That is the only version to write** — `src/config.ts` `APP_VERSION` is imported from `package.json` (`import { version } …`), so it follows automatically; there is nothing else to sync (`@references/rules/config.md`, `@references/rules/versioning.md`).
+3. Update the README **title line** to the new version: `# [TOOL_NAME] — v[NEW]` — a **targeted edit** of that single line, never a full README regeneration (`@references/rules/readme.md §When to refresh`).
 4. Do **not** touch `docs/specs/`, the rest of the README (only the title line above moves), or the tool `CLAUDE.md` origin (that records the framework version, not the tool version).
 
 ## Step 5 — Verify + hand off
 
-1. Apply `@rules/verification.md` version consistency: the top released version == `package.json` `"version"` (== the derived `APP_VERSION`, no separate mirror to edit); the README title line shows `v[NEW]`; `[Unreleased]` reset empty.
+1. Apply `@references/rules/verification.md` version consistency: the top released version == `package.json` `"version"` (== the derived `APP_VERSION`, no separate mirror to edit); the README title line shows `v[NEW]`; `[Unreleased]` reset empty.
 2. Output the cut version block verbatim in a fenced markdown snippet — ready to paste into a GitHub release.
 3. Remind the user that committing and tagging are theirs to do (this skill never commits): e.g. `git commit -am "release: vNEW"` then `git tag vNEW`.
 

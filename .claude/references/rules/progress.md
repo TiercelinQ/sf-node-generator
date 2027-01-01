@@ -1,8 +1,8 @@
 # Runtime progress reporter — sf-node CLI
 
-> Every generated tool ships a **hand-rolled, zero-dependency progress reporter** (`src/progress.ts`) that shows the operations a command performs while it runs — steps with a spinner, a bar for known-total work — so a developer running the tool to test it sees what happens. It writes **only to `stderr`** (stdout stays data-only, `@rules/cli.md`), animates **only on a TTY**, and **degrades to `pino` log lines** otherwise. It coexists with `pino` via a level rule (below). No new dependency — same rationale as the hand-rolled `table` formatter (`@rules/output.md`).
+> Every generated tool ships a **hand-rolled, zero-dependency progress reporter** (`src/progress.ts`) that shows the operations a command performs while it runs — steps with a spinner, a bar for known-total work — so a developer running the tool to test it sees what happens. It writes **only to `stderr`** (stdout stays data-only, `@references/rules/cli.md`), animates **only on a TTY**, and **degrades to `pino` log lines** otherwise. It coexists with `pino` via a level rule (below). No new dependency — same rationale as the hand-rolled `table` formatter (`@references/rules/output.md`).
 
-The reporter is a **shared singleton** imported directly as `progress`, exactly like `log` (`@rules/logging.md`) — importable by every layer, importing nothing upward, no `commander` (`@rules/architecture.md`). It is the **single sanctioned direct-`stderr` writer besides `pino`**: this is the one place `process.stderr.write` is allowed outside the logger (the "no `console.*`" rule still holds — no `console.log` / `console.error` anywhere).
+The reporter is a **shared singleton** imported directly as `progress`, exactly like `log` (`@references/rules/logging.md`) — importable by every layer, importing nothing upward, no `commander` (`@references/rules/architecture.md`). It is the **single sanctioned direct-`stderr` writer besides `pino`**: this is the one place `process.stderr.write` is allowed outside the logger (the "no `console.*`" rule still holds — no `console.log` / `console.error` anywhere).
 
 ## Three surfaces from one abstraction
 
@@ -29,10 +29,10 @@ configureLogger(progressEnabled ? "warn" : config.logLevel); // coexistence: see
 configureProgress({ enabled: progressEnabled });
 ```
 
-- Global flag `--no-progress` (boolean; commander's negated option). No `.env` key is required (this is a runtime UI toggle, not config cascade); an optional `NO_PROGRESS` env may be honored for parity. `--no-progress` is documented in `@rules/cli.md` / `@rules/config.md` global-flag surface.
-- The reporter never keeps the process alive (the spinner interval is `unref`-ed) and never calls `process.exit` (only `cli.ts` does, `@rules/cli.md`).
+- Global flag `--no-progress` (boolean; commander's negated option). No `.env` key is required (this is a runtime UI toggle, not config cascade); an optional `NO_PROGRESS` env may be honored for parity. `--no-progress` is documented in `@references/rules/cli.md` / `@references/rules/config.md` global-flag surface.
+- The reporter never keeps the process alive (the spinner interval is `unref`-ed) and never calls `process.exit` (only `cli.ts` does, `@references/rules/cli.md`).
 
-## Coexistence with `pino` (`@rules/logging.md`)
+## Coexistence with `pino` (`@references/rules/logging.md`)
 
 `pino` already writes to `stderr` + the log file. If both wrote `info` to `stderr` at once, log lines would garble the animation. Rule:
 
@@ -44,8 +44,8 @@ configureProgress({ enabled: progressEnabled });
 
 ```ts
 // src/progress.ts — hand-rolled, zero-dependency runtime progress reporter.
-// Writes ONLY to stderr (stdout stays data-only, @rules/cli.md). Animated only on a TTY;
-// otherwise every completion degrades to a pino log line (@rules/logging.md). At most one
+// Writes ONLY to stderr (stdout stays data-only, @references/rules/cli.md). Animated only on a TTY;
+// otherwise every completion degrades to a pino log line (@references/rules/logging.md). At most one
 // live line at a time (a command's operations run sequentially).
 import { log } from "./logger";
 
@@ -166,7 +166,7 @@ export const progress = { step, bar };
 
 ## Instrumentation — where to emit
 
-The layering is `commands → services → sf` + `commands → output` (`@rules/architecture.md`). Emit at the natural operation boundaries; keep `sf/` and `output/` clean.
+The layering is `commands → services → sf` + `commands → output` (`@references/rules/architecture.md`). Emit at the natural operation boundaries; keep `sf/` and `output/` clean.
 
 - **Services (`src/services/*.service.ts`)** own the business steps and the counts. The spinner animates during the awaited `sf` call (the event loop is free — the runner spawns asynchronously):
 
@@ -182,7 +182,7 @@ async listOrgs(): Promise<Result<OrgInfo[]>> {
 }
 ```
 
-- **Commands (`src/commands/<group>.ts`)** bracket the file write around `formatOutput` — so `output/` stays pure (a formatter never writes to `stderr`, `@rules/output.md` / `@rules/cli.md`):
+- **Commands (`src/commands/<group>.ts`)** bracket the file write around `formatOutput` — so `output/` stays pure (a formatter never writes to `stderr`, `@references/rules/output.md` / `@references/rules/cli.md`):
 
 ```ts
 const w = progress.step("Writing output…");
@@ -196,15 +196,15 @@ else w.fail(written.error.message);
 
 ## Anti-patterns — what NOT to do
 
-- **Do not** write the progress display to `stdout` — `stderr` only; `stdout` stays data-only and pipeable (`@rules/cli.md`).
+- **Do not** write the progress display to `stdout` — `stderr` only; `stdout` stays data-only and pipeable (`@references/rules/cli.md`).
 - **Do not** animate when `process.stderr.isTTY` is false, when `CI` is set, or when debug logging is requested — degrade to `log` lines (a cron/pipe run must stay clean).
 - **Do not** render a filled bar for a single blocking `sf` call whose total you cannot measure — use `step()` (indeterminate spinner); no fake progress.
 - **Do not** `console.log` / `console.error` a progress line — the reporter (`process.stderr.write`) and `pino` are the only sanctioned `stderr` writers.
 - **Do not** import `progress` into `output/` or make a formatter write to `stderr` — bracket the write in the **command**.
 - **Do not** call `process.exit` from the reporter, or leave the spinner interval keeping the process alive (`unref` it).
-- **Do not** add a spinner/progress dependency (`ora`, `nanospinner`, `cli-progress`) — the hand-rolled reporter covers it (same rationale as the `table` formatter, `@rules/output.md`).
+- **Do not** add a spinner/progress dependency (`ora`, `nanospinner`, `cli-progress`) — the hand-rolled reporter covers it (same rationale as the `table` formatter, `@references/rules/output.md`).
 - **Do not** let `info` `pino` lines print to `stderr` while the reporter is active — `cli.ts` raises the level to `warn` for the run.
 
 ## Integrity verification
 
-Detailed in `@rules/verification.md`. Key points: `src/progress.ts` is a shared singleton importing only `logger`, writing to **stderr only** (stdout stays data-only, no ANSI leak when piped); animation gated on `stderr.isTTY && !CI && !debug` with `--no-progress` unset, degrading to `log.info` / `log.warn` lines otherwise; no fake bar for an unmeasurable total (a single blocking `sf` call uses `step()`); the spinner interval is `unref`-ed and the reporter never calls `process.exit`; `output/` never imports `progress` (the command brackets the write); zero new dependency and no `console.*`. Run silently; report only on a discrepancy.
+Detailed in `@references/rules/verification.md`. Key points: `src/progress.ts` is a shared singleton importing only `logger`, writing to **stderr only** (stdout stays data-only, no ANSI leak when piped); animation gated on `stderr.isTTY && !CI && !debug` with `--no-progress` unset, degrading to `log.info` / `log.warn` lines otherwise; no fake bar for an unmeasurable total (a single blocking `sf` call uses `step()`); the spinner interval is `unref`-ed and the reporter never calls `process.exit`; `output/` never imports `progress` (the command brackets the write); zero new dependency and no `console.*`. Run silently; report only on a discrepancy.

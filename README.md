@@ -125,7 +125,7 @@ mytool/
 
 ## Versioning & changelog
 
-Every generated tool carries a SemVer version and a changelog at `docs/release/CHANGELOG.md` (Keep a Changelog format, written in English). Maintenance skills (`add-feature`, `fix-issue`, `refactor-code`) accumulate entries under `## [Unreleased]`; `/sf-node-release` freezes them into a dated version block and bumps the version source (`package.json` version; `APP_VERSION` is derived from it, nothing to sync). The version is never bumped silently. See `rules/versioning.md`.
+Every generated tool carries a SemVer version and a changelog at `docs/release/CHANGELOG.md` (Keep a Changelog format, written in English). Maintenance skills (`add-feature`, `fix-issue`, `refactor-code`) accumulate entries under `## [Unreleased]`; `/sf-node-release` freezes them into a dated version block and bumps the version source (`package.json` version; `APP_VERSION` is derived from it, nothing to sync). The version is never bumped silently. See `references/rules/versioning.md`.
 
 ---
 
@@ -155,14 +155,14 @@ Coupling is **mandatory** - every generated tool integrates the `sf` v2 CLI (nev
 
 ## Security
 
-`.claude/rules/security.md` is non-negotiable, applied to 100% of generated tools: `cross-spawn` argument array (no `shell: true`, no concatenated command string), external data validated from `unknown`, file paths resolved and confined under the base directory (no traversal), **no secret in `.env` / config / logs / commits** (`sf` keychain only). `/sf-node-fix-issue` and `/sf-node-add-feature` route through it.
+`.claude/references/rules/security.md` is non-negotiable, applied to 100% of generated tools: `cross-spawn` argument array (no `shell: true`, no concatenated command string), external data validated from `unknown`, file paths resolved and confined under the base directory (no traversal), **no secret in `.env` / config / logs / commits** (`sf` keychain only). `/sf-node-fix-issue` and `/sf-node-add-feature` route through it.
 
 ---
 
 ## Documentation
 
 - [GUIDE.md](GUIDE.md) - full usage guide (FR)
-- `.claude/rules/` - domain rules:
+- `.claude/references/rules/` - domain rules:
   - `architecture.md` · `cli.md` · `errors.md` · `config.md` · `security.md` · `sf-cli.md` · `sfdx-project.md` · `output.md` · `logging.md` · `progress.md` · `tests.md` · `versioning.md`
   - `verification.md` - single source of truth for executable + static checks
   - `readme.md` - README synchronization rule

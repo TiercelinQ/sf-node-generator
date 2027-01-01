@@ -2,7 +2,7 @@
 
 > Every user-facing dataset goes through the **`output/` layer** — one dispatch, `formatOutput(rows, { format, destination })`, with `format: "json" | "csv" | "xlsx" | "table"` and `destination: { kind: "stdout" } | { kind: "file"; path: string }`. **No ad-hoc `console.log(JSON.stringify(...))` in a command.** A command gets typed rows from a service, then hands them to `formatOutput` — the only place a dataset is serialized.
 
-The layering (`@rules/architecture.md`) is `commands` → `services` → `sf` + `output`. Services return data (`Result<T>`); **commands** format it through `output/`; **services never format**. Data goes to `stdout`, logs go to `stderr` (`@rules/cli.md`). Any progress feedback around a write (a `progress.step`, `@rules/progress.md`) is emitted by the **command** that brackets `formatOutput`, never by a formatter — `output/` stays pure and never writes to `stderr`.
+The layering (`@references/rules/architecture.md`) is `commands` → `services` → `sf` + `output`. Services return data (`Result<T>`); **commands** format it through `output/`; **services never format**. Data goes to `stdout`, logs go to `stderr` (`@references/rules/cli.md`). Any progress feedback around a write (a `progress.step`, `@references/rules/progress.md`) is emitted by the **command** that brackets `formatOutput`, never by a formatter — `output/` stays pure and never writes to `stderr`.
 
 ## Files
 
@@ -48,9 +48,9 @@ export async function formatOutput(rows: Row[], opts: OutputOptions): Promise<Re
 }
 ```
 
-The writers return `Result<void>` so an invalid request (xlsx to stdout, a file write error) becomes a `Result` error the command maps to `stderr` + a non-zero exit code (`@rules/errors.md`, `@rules/cli.md`) — never a thrown exception reaching the user.
+The writers return `Result<void>` so an invalid request (xlsx to stdout, a file write error) becomes a `Result` error the command maps to `stderr` + a non-zero exit code (`@references/rules/errors.md`, `@references/rules/cli.md`) — never a thrown exception reaching the user.
 
-**Always ensure the output directory exists before writing — for every file format.** A file destination whose parent directory is absent (e.g. the default `exports/` on a fresh checkout) fails with `ENOENT` otherwise. Create it **once, centrally, in `formatOutput`** (`mkdir(dirname(path), { recursive: true })`), never per-writer and never assuming the directory is already there. This covers `json` / `csv` / `xlsx` identically. The path is already **confined under `exportDir` by the command** (`resolveWithin`, `@rules/security.md §3`) before it reaches `formatOutput`; the formatter stays pure and never resolves a path itself (`@rules/cli.md`).
+**Always ensure the output directory exists before writing — for every file format.** A file destination whose parent directory is absent (e.g. the default `exports/` on a fresh checkout) fails with `ENOENT` otherwise. Create it **once, centrally, in `formatOutput`** (`mkdir(dirname(path), { recursive: true })`), never per-writer and never assuming the directory is already there. This covers `json` / `csv` / `xlsx` identically. The path is already **confined under `exportDir` by the command** (`resolveWithin`, `@references/rules/security.md §3`) before it reaches `formatOutput`; the formatter stays pure and never resolves a path itself (`@references/rules/cli.md`).
 
 ## JSON — `src/output/json.ts`
 
@@ -63,7 +63,7 @@ export async function toJson(rows: Row[], dest: OutputDestination): Promise<Resu
   const text = JSON.stringify(rows, null, 2) + "\n";   // 2-space; key order follows the source records (SOQL field order)
   try {
     if (dest.kind === "file") await writeFile(dest.path, text, "utf8");
-    else process.stdout.write(text);                   // data → stdout (@rules/cli.md)
+    else process.stdout.write(text);                   // data → stdout (@references/rules/cli.md)
     return { ok: true, data: undefined };
   } catch (e) {
     return { ok: false, error: { kind: "error", message: "Échec de l'écriture JSON.", detail: (e as Error).message } };
@@ -181,24 +181,24 @@ export function toTable(rows: Row[], _dest: OutputDestination): Result<void> {
   const line = (cells: string[]): string => cells.map((s, i) => s.padEnd(widths[i])).join("  ");
   const body = rows.map((r) => line(columns.map((c) => cell(r[c]))));
   const out = [line(columns), line(widths.map((w) => "-".repeat(w))), ...body].join("\n") + "\n";
-  process.stdout.write(out);   // the table is the selected data format → still stdout; logs go to stderr (@rules/cli.md)
+  process.stdout.write(out);   // the table is the selected data format → still stdout; logs go to stderr (@references/rules/cli.md)
   return { ok: true, data: undefined };
 }
 ```
 
-- `table` is a human view, not meant for piping; it still writes to `stdout` because it is the chosen **data** format (only logs go to `stderr`, `@rules/cli.md`). It uses **no table library** — a heavy dependency is unwarranted for aligned columns.
+- `table` is a human view, not meant for piping; it still writes to `stdout` because it is the chosen **data** format (only logs go to `stderr`, `@references/rules/cli.md`). It uses **no table library** — a heavy dependency is unwarranted for aligned columns.
 
 ## Large result sets
 
 - Prefer **streaming** for big SOQL exports: `csv-stringify` consumes a row stream (pipe the source into the stringifier), and `exceljs` offers a streaming writer — `new ExcelJS.stream.xlsx.WorkbookWriter({ filename })` — that flushes rows to disk instead of buffering the whole workbook.
 - The native `addTable` rendering uses the **in-memory** workbook. The **streaming writer does not support `addTable`** (a ListObject needs the full workbook), so a streamed xlsx is a header + rows grid with column widths, not a native table — use it only for very large datasets, accepting that trade-off.
 - `json` and `table` buffer in memory — fine for small/medium sets; for very large exports choose `csv` or `xlsx` **to a file**.
-- Server-side pagination beats in-memory paging: for big datasets use the `bulkExport` helper (`sf data export bulk`, `@rules/sf-cli.md`) rather than a single `query`. The **`pageSize`** config key bounds interactive queries; **`exportDir`** is the default output directory for file destinations (`@rules/config.md`).
+- Server-side pagination beats in-memory paging: for big datasets use the `bulkExport` helper (`sf data export bulk`, `@references/rules/sf-cli.md`) rather than a single `query`. The **`pageSize`** config key bounds interactive queries; **`exportDir`** is the default output directory for file destinations (`@references/rules/config.md`).
 
 ## Cross-references
 
-- **`@rules/cli.md`** — the `--format` and `--output` flags map to `{ format, destination }`: no `--output` → `{ kind: "stdout" }`, `--output <path>` → `{ kind: "file"; path }`. `stdout` carries data (pipeable), `stderr` carries logs.
-- **`@rules/config.md`** — `exportDir` (default directory for file output), `pageSize` (query page size).
+- **`@references/rules/cli.md`** — the `--format` and `--output` flags map to `{ format, destination }`: no `--output` → `{ kind: "stdout" }`, `--output <path>` → `{ kind: "file"; path }`. `stdout` carries data (pipeable), `stderr` carries logs.
+- **`@references/rules/config.md`** — `exportDir` (default directory for file output), `pageSize` (query page size).
 
 ## Anti-patterns — what NOT to do
 
@@ -206,11 +206,11 @@ export function toTable(rows: Row[], _dest: OutputDestination): Result<void> {
 - **Do not** send `xlsx` to stdout — it requires a file destination; the writer returns a `Result` error otherwise.
 - **Do not** add a heavy table dependency (`cli-table3`…) — the manual column formatter covers the console table.
 - **Do not** format inside a service — services return data (`Result<T>`); commands format. Keep serialization out of the business layer.
-- **Do not** import the progress reporter into `output/` or write a status line to `stderr` from a formatter — bracket the write with a `progress.step` in the command (`@rules/progress.md`).
+- **Do not** import the progress reporter into `output/` or write a status line to `stderr` from a formatter — bracket the write with a `progress.step` in the command (`@references/rules/progress.md`).
 - **Do not** call `.end()` on `process.stdout` (pipe with `{ end: false }`) — closing stdout breaks piping and later writes.
 - **Do not** hand-roll CSV escaping — use `csv-stringify`.
 - **Do not** write a file output without first ensuring its parent directory exists — `mkdir(dirname(path), { recursive: true })` once in `formatOutput`, for every format (`json` / `csv` / `xlsx`); a missing dir (e.g. a fresh `exports/`) otherwise fails with `ENOENT`.
 
 ## Integrity verification
 
-Detailed in `@rules/verification.md`. Key points: every user-facing dataset goes through `formatOutput(rows, { format, destination })` (`json` / `csv` / `xlsx` / `table`) — no ad-hoc `console.log(JSON.stringify(...))` in a command; `xlsx` requires a file destination (a `Result` error otherwise); the parent directory is ensured once, centrally, in `formatOutput` (`mkdir recursive`); formatters never write to stderr and never resolve paths themselves (the command confines via `resolveWithin` first); `process.stdout` is never closed (`{ end: false }`); CSV goes through `csv-stringify`, never hand-rolled. Run silently; report only on a discrepancy.
+Detailed in `@references/rules/verification.md`. Key points: every user-facing dataset goes through `formatOutput(rows, { format, destination })` (`json` / `csv` / `xlsx` / `table`) — no ad-hoc `console.log(JSON.stringify(...))` in a command; `xlsx` requires a file destination (a `Result` error otherwise); the parent directory is ensured once, centrally, in `formatOutput` (`mkdir recursive`); formatters never write to stderr and never resolve paths themselves (the command confines via `resolveWithin` first); `process.stdout` is never closed (`{ end: false }`); CSV goes through `csv-stringify`, never hand-rolled. Run silently; report only on a discrepancy.

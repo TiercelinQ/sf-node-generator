@@ -16,7 +16,7 @@ sf-node/
 ├── .gitignore / .gitattributes
 └── .claude/
     ├── sf-cli-reference/     # Catalogue commandes/flags sf v2 (chargé par section, jamais en entier)
-    ├── rules/
+    ├── references/rules/
     │   ├── architecture.md   # Couches commands / services / sf / output, racine cli.ts, livraison par lots
     │   ├── cli.md            # Programme commander, codes de sortie 0/1/2, stdout=données / stderr=logs
     │   ├── errors.md         # Contrat Result<T>, erreurs nommées, escalade service → commande → frontière
@@ -169,7 +169,7 @@ Claude lit `docs/specs/04-architect.md` (priorité), sinon le README, sinon le c
 
 ## Vérification exécutable
 
-`rules/verification.md` est la source unique. Commandes (échec bloquant quand l'environnement le permet) :
+`references/rules/verification.md` est la source unique. Commandes (échec bloquant quand l'environnement le permet) :
 
 ```bash
 npm install                  # résolution des dépendances
@@ -189,7 +189,7 @@ node dist/cli.js --version   # smoke : version, exit 0
 
 ## Sécurité
 
-`rules/security.md` est non négociable et appliqué à 100% : tout `sf` via `cross-spawn` (tableau d'arguments, pas de `shell: true`) depuis `src/sf/runner.ts` uniquement ; données externes validées depuis `unknown` ; chemins issus de l'entrée résolus et confinés sous le dossier de base (pas de traversée) ; **aucun secret** dans `.env` / config / logs / commits (keychain `sf`, alias non-secret au plus). `/sf-node-fix-issue` et `/sf-node-add-feature` y renvoient.
+`references/rules/security.md` est non négociable et appliqué à 100% : tout `sf` via `cross-spawn` (tableau d'arguments, pas de `shell: true`) depuis `src/sf/runner.ts` uniquement ; données externes validées depuis `unknown` ; chemins issus de l'entrée résolus et confinés sous le dossier de base (pas de traversée) ; **aucun secret** dans `.env` / config / logs / commits (keychain `sf`, alias non-secret au plus). `/sf-node-fix-issue` et `/sf-node-add-feature` y renvoient.
 
 ---
 
@@ -250,7 +250,7 @@ mon-outil/
 
 ### Versioning & changelog
 
-Chaque outil généré porte une version SemVer et un changelog `docs/release/CHANGELOG.md` (format Keep a Changelog, rédigé en anglais). Les skills de maintenance (`add-feature`, `fix-issue`, `refactor-code`) accumulent leurs entrées sous `## [Unreleased]` ; `/sf-node-release` les fige en un bloc de version daté et incrémente la source de version (`package.json` ; `APP_VERSION` en est dérivé, rien à synchroniser). La version n'est jamais incrémentée en silence. Voir `rules/versioning.md`.
+Chaque outil généré porte une version SemVer et un changelog `docs/release/CHANGELOG.md` (format Keep a Changelog, rédigé en anglais). Les skills de maintenance (`add-feature`, `fix-issue`, `refactor-code`) accumulent leurs entrées sous `## [Unreleased]` ; `/sf-node-release` les fige en un bloc de version daté et incrémente la source de version (`package.json` ; `APP_VERSION` en est dérivé, rien à synchroniser). La version n'est jamais incrémentée en silence. Voir `references/rules/versioning.md`.
 
 ---
 

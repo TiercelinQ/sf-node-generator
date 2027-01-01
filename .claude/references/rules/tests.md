@@ -39,7 +39,7 @@ If disabled:
 | `src/prompts/*` (guided assistant only) | Assistant + guard | **mock `@clack/prompts`** (`vi.mock`): an assistant asks only the values not already known, returns a typed `Result`, a cancel (`isCancel`) returns the `Annulé.` error; `canPrompt()` is false when `stdin` or `stderr` is not a TTY and when `CI` is set (stub `process.stdin.isTTY` / `process.stderr.isTTY` / `process.env.CI`); no question is ever asked when the guard is false |
 | `src/services/<flow>.service.ts` (guided assistant only) | Flow | inject **fake step services**: steps run in order, `--only` / `--skip` select the steps, an unknown step name is a `ValidationError`, the first failing step stops the flow and the `Result` lists the steps already done |
 
-`Result<T>` and the named errors are owned by `@rules/architecture.md` / `@rules/errors.md` (`src/types.ts` + `src/errors.ts`) — the patterns below assume that shape.
+`Result<T>` and the named errors are owned by `@references/rules/architecture.md` / `@references/rules/errors.md` (`src/types.ts` + `src/errors.ts`) — the patterns below assume that shape.
 
 ---
 
@@ -196,7 +196,7 @@ describe("services/org.service", () => {
   it("renvoie un warning quand aucune org n'est authentifiée", async () => {
     const res = await new OrgService(helpersReturning({ ok: true, data: [] })).listOrgs();
     expect(res.ok).toBe(false);
-    if (!res.ok) expect(res.error.kind).toBe("warning"); // empty → non-fatal (exit stays 0) — @rules/errors.md
+    if (!res.ok) expect(res.error.kind).toBe("warning"); // empty → non-fatal (exit stays 0) — @references/rules/errors.md
   });
 
   it("propage une erreur du helper sans la masquer", async () => {
@@ -227,4 +227,4 @@ describe("services/org.service", () => {
 
 ## Integrity verification
 
-Detailed in `@rules/verification.md`. Key points (if enabled): `test/` mirrors `src/`, vitest only (`node` environment — no jsdom, no second framework); no real network, `sf` process, org, or filesystem — `cross-spawn` and fs reads mocked, a test never spawns `sf`; test names in explicit French; runner tests cover the `--json` args array, non-zero status, `ENOENT`, unparseable output, and the length-guard / temp-file spill paths; services and helpers tested with injected fakes (`Result` flow asserted, not `stdout`/`process.exit`); `npm test` exits 0 as part of the blocking chain; no suite scaffolded when Phase 1 tests = No. Run silently; report only on a discrepancy.
+Detailed in `@references/rules/verification.md`. Key points (if enabled): `test/` mirrors `src/`, vitest only (`node` environment — no jsdom, no second framework); no real network, `sf` process, org, or filesystem — `cross-spawn` and fs reads mocked, a test never spawns `sf`; test names in explicit French; runner tests cover the `--json` args array, non-zero status, `ENOENT`, unparseable output, and the length-guard / temp-file spill paths; services and helpers tested with injected fakes (`Result` flow asserted, not `stdout`/`process.exit`); `npm test` exits 0 as part of the blocking chain; no suite scaffolded when Phase 1 tests = No. Run silently; report only on a discrepancy.

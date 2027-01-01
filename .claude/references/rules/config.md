@@ -1,6 +1,6 @@
 # Config, package.json, build & dependency rules — sf-node CLI
 
-> This rule **owns** `src/config.ts`: the typed defaults and the single `resolveConfig()` cascade (`defaults < .env < CLI flags`, **non-secret only**). It also owns the root build/quality files — `package.json`, `tsup.config.ts`, `tsconfig.json` — and the dependency pinning discipline. Secrets never live here: `sf` holds credentials in the OS keychain, the tool stores at most a non-secret alias (`@rules/security.md`). Layering: `@rules/architecture.md`.
+> This rule **owns** `src/config.ts`: the typed defaults and the single `resolveConfig()` cascade (`defaults < .env < CLI flags`, **non-secret only**). It also owns the root build/quality files — `package.json`, `tsup.config.ts`, `tsconfig.json` — and the dependency pinning discipline. Secrets never live here: `sf` holds credentials in the OS keychain, the tool stores at most a non-secret alias (`@references/rules/security.md`). Layering: `@references/rules/architecture.md`.
 
 ## `src/config.ts` — the config cascade
 
@@ -10,24 +10,24 @@ import type { LevelWithSilent } from "pino";
 import { version } from "../package.json" with { type: "json" }; // single source for APP_VERSION (see "Version — single source" below)
 
 // --- Static identity (not part of the runtime cascade) ----------------------
-export const APP_NAME = "mytool";        // tool name — the `bin`, the log context, the [TOOL]_DEBUG var (@rules/logging.md)
-export const APP_VERSION = version;      // derived from package.json (single source) — surfaced by `--version` (@rules/cli.md)
-export const COUPLING_MODE: "standalone" | "sfdx-project" = "standalone"; // fixed in Phase 1 — @rules/sfdx-project.md
+export const APP_NAME = "mytool";        // tool name — the `bin`, the log context, the [TOOL]_DEBUG var (@references/rules/logging.md)
+export const APP_VERSION = version;      // derived from package.json (single source) — surfaced by `--version` (@references/rules/cli.md)
+export const COUPLING_MODE: "standalone" | "sfdx-project" = "standalone"; // fixed in Phase 1 — @references/rules/sfdx-project.md
 
 // --- Typed configuration ----------------------------------------------------
 /** Fully-resolved, non-secret configuration — the single object the composition root threads down. */
 export interface AppConfig {
-  /** Default org alias/username; used when a command omits `--target-org`. Passed to `sf` as a discrete arg (@rules/security.md). */
+  /** Default org alias/username; used when a command omits `--target-org`. Passed to `sf` as a discrete arg (@references/rules/security.md). */
   targetOrg?: string;
-  /** Base directory for file exports; each output path is resolved + traversal-checked under it (@rules/security.md, @rules/output.md). */
+  /** Base directory for file exports; each output path is resolved + traversal-checked under it (@references/rules/security.md, @references/rules/output.md). */
   exportDir: string;
   /** Salesforce API version pinned on `sf` calls (e.g. "62.0"); unset → the CLI default. */
   apiVersion?: string;
-  /** Page size for batched SOQL reads (@rules/output.md). */
+  /** Page size for batched SOQL reads (@references/rules/output.md). */
   pageSize: number;
-  /** pino level (@rules/logging.md). */
+  /** pino level (@references/rules/logging.md). */
   logLevel: LevelWithSilent;
-  /** Absolute path to the `sf` binary; unset → resolved from PATH by cross-spawn (@rules/sf-cli.md). */
+  /** Absolute path to the `sf` binary; unset → resolved from PATH by cross-spawn (@references/rules/sf-cli.md). */
   sfPath?: string;
 }
 
@@ -39,7 +39,7 @@ export const DEFAULTS: AppConfig = {
 };
 
 /** Parsed global CLI flags (from commander's `program.opts()`); every field optional — only the flags the user passed
- *  are present. cli.ts coerces `--page-size` to a number before calling resolveConfig (@rules/cli.md). */
+ *  are present. cli.ts coerces `--page-size` to a number before calling resolveConfig (@references/rules/cli.md). */
 export interface CliFlags {
   targetOrg?: string;
   exportDir?: string;
@@ -87,13 +87,13 @@ export function resolveConfig(flags: CliFlags = {}): AppConfig {
 }
 ```
 
-- **One resolution, threaded down.** `resolveConfig()` runs **once** in `cli.ts`; the resulting `AppConfig` is passed to the services/`sf`/`output` layers (composition root). Modules never read `process.env` directly (`@rules/architecture.md`). The `sf` binary path comes from `SF_CLI_PATH` / `--sf-cli-path` (surfaced as `config.sfPath`); the runner uses it or falls back to `PATH` (`@rules/sf-cli.md`).
+- **One resolution, threaded down.** `resolveConfig()` runs **once** in `cli.ts`; the resulting `AppConfig` is passed to the services/`sf`/`output` layers (composition root). Modules never read `process.env` directly (`@references/rules/architecture.md`). The `sf` binary path comes from `SF_CLI_PATH` / `--sf-cli-path` (surfaced as `config.sfPath`); the runner uses it or falls back to `PATH` (`@references/rules/sf-cli.md`).
 - **Pure merge.** The cascade is `DEFAULTS` (typed) < the env layer (validated non-secret keys) < global CLI flags. `prune` drops `undefined` so a higher layer overrides only the keys it actually sets — a missing flag never blanks a default.
-- **Validated at the boundary.** Env values are parsed/validated (`toLevel`, `toPositiveInt`) — external input is never trusted raw (`@rules/security.md`). An invalid `SF_PAGE_SIZE` / `LOG_LEVEL` silently falls back to the lower layer.
-- **Non-secret only.** No token/password/session id ever lives in `config.ts` or `.env` — `sf` owns credentials in the OS keychain; the tool stores at most a non-secret org alias (`@rules/security.md`).
-- **Path confinement.** `config.ts` also exports **`resolveWithin(baseDir, candidate)`** (impl + rationale in `@rules/security.md §3`), co-located with the `exportDir` it confines against: every command resolves a user `--output` path under `config.exportDir` with it before writing, so a traversal (`..`) or absolute escape is rejected (`@rules/output.md`, `@rules/cli.md`).
+- **Validated at the boundary.** Env values are parsed/validated (`toLevel`, `toPositiveInt`) — external input is never trusted raw (`@references/rules/security.md`). An invalid `SF_PAGE_SIZE` / `LOG_LEVEL` silently falls back to the lower layer.
+- **Non-secret only.** No token/password/session id ever lives in `config.ts` or `.env` — `sf` owns credentials in the OS keychain; the tool stores at most a non-secret org alias (`@references/rules/security.md`).
+- **Path confinement.** `config.ts` also exports **`resolveWithin(baseDir, candidate)`** (impl + rationale in `@references/rules/security.md §3`), co-located with the `exportDir` it confines against: every command resolves a user `--output` path under `config.exportDir` with it before writing, so a traversal (`..`) or absolute escape is rejected (`@references/rules/output.md`, `@references/rules/cli.md`).
 - **Version — single source.** `APP_VERSION` is imported from `package.json` (`import { version } from "../package.json" with { type: "json" }`) so the version is bumped in **one** place. `resolveJsonModule` is on (`tsconfig.json` below) and tsup/esbuild inline the JSON at build (`--version` reads the inlined literal; the file need not ship at runtime); `tsx` resolves it in dev too. Never also hardcode the version in `config.ts` — that duplicate is exactly the desync this removes.
-- Any constant reused in more than one file lives here (identity + `DEFAULTS`); a shared **type** lives in `src/types.ts` (`@rules/architecture.md`).
+- Any constant reused in more than one file lives here (identity + `DEFAULTS`); a shared **type** lives in `src/types.ts` (`@references/rules/architecture.md`).
 
 ## Environment keys (`.env`, non-secret only)
 
@@ -106,8 +106,8 @@ export function resolveConfig(flags: CliFlags = {}): AppConfig {
 | `LOG_LEVEL`      | `logLevel`  | pino level        | `info`         | `--log-level` |
 | `SF_CLI_PATH`    | `sfPath`    | string (abs path) | — (PATH)       | `--sf-cli-path` |
 
-- These are the **global** config flags read by `resolveConfig`. The **per-command** output flags `--format` / `--output` (`-f` / `-o`) are a separate concern, handled by the command and mapped to `{ format, destination }` (`@rules/output.md`, `@rules/cli.md`). `-o` is `--output`, not a short alias for `--target-org`.
-- **`--no-progress`** is also a **global** flag but **not part of the cascade**: it is a runtime UI toggle (no `.env` key, not in `AppConfig`), read directly in `cli.ts` to gate the progress reporter (`@rules/progress.md`, `@rules/cli.md`).
+- These are the **global** config flags read by `resolveConfig`. The **per-command** output flags `--format` / `--output` (`-f` / `-o`) are a separate concern, handled by the command and mapped to `{ format, destination }` (`@references/rules/output.md`, `@references/rules/cli.md`). `-o` is `--output`, not a short alias for `--target-org`.
+- **`--no-progress`** is also a **global** flag but **not part of the cascade**: it is a runtime UI toggle (no `.env` key, not in `AppConfig`), read directly in `cli.ts` to gate the progress reporter (`@references/rules/progress.md`, `@references/rules/cli.md`).
 
 ## `.env` — native load, no `dotenv`
 
@@ -120,16 +120,16 @@ try {
 } catch {
   /* no .env file — rely on the real environment + DEFAULTS */
 }
-const config = resolveConfig(toCliFlags(program.opts())); // resolve once; thread `config` down (@rules/architecture.md)
+const config = resolveConfig(toCliFlags(program.opts())); // resolve once; thread `config` down (@references/rules/architecture.md)
 ```
 
 - `process.loadEnvFile()` is used (rather than only the `node --env-file` flag) so the packaged `bin` (shebang, no node flags) and `tsx` dev both load `.env` with no launch ceremony. Equivalent alternative for a direct node run: `node --env-file=.env dist/cli.js`.
 - A key already set in the **real environment** takes precedence over `.env` (Node's `--env-file` semantics) — `fromEnv()` reads whatever ends up in `process.env`.
-- **`.env.example` is committed; `.env` is gitignored** (`@rules/security.md`).
+- **`.env.example` is committed; `.env` is gitignored** (`@references/rules/security.md`).
 
 ```bash
 # .env.example — committed. Copy to .env (gitignored). NON-SECRET values only.
-# NEVER put a Salesforce token/password/session id here — `sf` owns credentials in the OS keychain (@rules/security.md).
+# NEVER put a Salesforce token/password/session id here — `sf` owns credentials in the OS keychain (@references/rules/security.md).
 SF_TARGET_ORG=my-org-alias
 EXPORT_DIR=exports
 SF_API_VERSION=62.0
@@ -140,12 +140,12 @@ LOG_LEVEL=info
 
 ## .gitignore
 
-Delivered at the project root in the last batch (`@rules/architecture.md` batch table · `/sf-node-p5-development`). Single source of truth for what stays out of the repo. Comments in English (the authoring language). The socle common to every stack + the sf-node runtime/build additions on top:
+Delivered at the project root in the last batch (`@references/rules/architecture.md` batch table · `/sf-node-p5-development`). Single source of truth for what stays out of the repo. Comments in English (the authoring language). The socle common to every stack + the sf-node runtime/build additions on top:
 
 ```gitignore
 # --- Dependencies, build & runtime -----------------------------------------
-# node_modules + the /dist bundle; logs/ = the pino log file (@rules/logging.md);
-# .env = non-secret machine-local config; exports/ = generated exports, may hold org/PII data (@rules/security.md).
+# node_modules + the /dist bundle; logs/ = the pino log file (@references/rules/logging.md);
+# .env = non-secret machine-local config; exports/ = generated exports, may hold org/PII data (@references/rules/security.md).
 node_modules/
 /dist/
 logs/
@@ -201,7 +201,7 @@ desktop.ini
 - **`"type": "module"`** — the tool is ESM. Relative imports are **extensionless** (`import { resolveConfig } from "./config"`, never `./config.js`) — `moduleResolution: "bundler"` for typecheck, `tsx` in dev, and `tsup` for the bundle all resolve them; no extension ever reaches Node's ESM resolver.
 - **`"bin"`** maps the tool name → the built `dist/cli.js` (shebang added by tsup). After `npm link` / global install the tool runs as `mytool`.
 - **`"files": ["dist"]`** — only if publishing to npm (whitelist the built output). Omit for a private/internal tool.
-- **`"test"`** is present only when tests were enabled in Phase 1 (`@rules/tests.md`); otherwise drop the script.
+- **`"test"`** is present only when tests were enabled in Phase 1 (`@references/rules/tests.md`); otherwise drop the script.
 - `dev` runs the TS entry directly with `tsx` (no build step); `.env` is loaded programmatically by `cli.ts` (above), so dev and the built bin behave the same.
 
 ## `tsup.config.ts`
@@ -252,7 +252,7 @@ export default defineConfig({
 ```
 
 - **`moduleResolution: "bundler"`** + tsup → **extensionless relative imports**; never write `./config.js`.
-- **`strict: true`** plus `noUnusedLocals` / `noUnusedParameters`; no unjustified `any` — external data (`sf --json`, files, args, env) is `unknown` then validated (`@rules/security.md`).
+- **`strict: true`** plus `noUnusedLocals` / `noUnusedParameters`; no unjustified `any` — external data (`sf --json`, files, args, env) is `unknown` then validated (`@references/rules/security.md`).
 - Typecheck is **`tsc --noEmit`**; the shipped bundle comes from tsup/esbuild, not `tsc`.
 - **No `rootDir` / `outDir`** — `tsc` is typecheck-only and `include` lists the root-level `tsup.config.ts`; a `rootDir: "src"` raises `TS6059` ("file not under rootDir"). Use `noEmit: true` and omit `rootDir`/`outDir`.
 
@@ -295,26 +295,26 @@ export default tseslint.config(
 ```
 
 Conditional (added only when the matching Phase 1 option is on):
-- **Guided assistant** (Execution modes = `Flags + guided assistant`): `@clack/prompts ^1.7.0` in `dependencies`. Not added with `Flags only` — a headless CLI takes its input from flags/env, and every prompt goes through the `canPrompt()` guard, on `stderr`, never under `CI` or `--yes` (`@rules/cli.md`).
-- **Tests** (Phase 1): `vitest ^4.1.10` in `devDependencies` + the `"test": "vitest run"` script (`@rules/tests.md`).
+- **Guided assistant** (Execution modes = `Flags + guided assistant`): `@clack/prompts ^1.7.0` in `dependencies`. Not added with `Flags only` — a headless CLI takes its input from flags/env, and every prompt goes through the `canPrompt()` guard, on `stderr`, never under `CI` or `--yes` (`@references/rules/cli.md`).
+- **Tests** (Phase 1): `vitest ^4.1.10` in `devDependencies` + the `"test": "vitest run"` script (`@references/rules/tests.md`).
 
 Versioning notes:
 - **`@types/node`**: match the **target Node LTS line** — `^24` for Node 24. Targeting current (Node 26) → `^26`. Keep it in sync with the `tsup` `target` and `engines.node`.
 - **`typescript ^6.0.0` + `typescript-eslint ^8.0.0`**: typescript-eslint 8's TypeScript peer range is `>=4.8.4 <6.1.0`. **TypeScript 6.0.x shipped stable** (`6.0.2`, `6.0.3`), so pin `^6.0.0` — it resolves to the highest 6.0.x, inside that range. Caveat: the registry `latest` tag is now **7.x** (`7.0.2`, the native/Go-port line), which typescript-eslint 8 does **not** support (peer `<6.1.0`), so a bare `npm install typescript` would pull an unsupported 7.x — the `^6.0.0` pin is deliberate. Do **not** take `latest` / `^7.x` until a typescript-eslint major widens its peer range. Confirm at generation: `npm view typescript dist-tags`, `npm view typescript-eslint peerDependencies`.
 - **`eslint ^10.6.0`**: **flat config only** (`eslint.config.mjs`) and needs **Node ≥ 20**. **`commander ^15.0.0`** also needs **Node ≥ 20** — both are satisfied by the Node 24 target.
-- **`csv-stringify ^6.8.1`**: the **standalone package from the `csv` project** (`csv-stringify`, not the umbrella `csv` bundle) — import `csv-stringify` / `csv-stringify/sync` for the sync API (`@rules/output.md`).
-- **`exceljs ^4.4.0`**: the maintained **xlsx** choice. **Avoid SheetJS / `xlsx`** (supply-chain / security history) — do not substitute it (`@rules/output.md`).
-- **`pino ^10.3.1`** + **`pino-pretty ^13.1.3`** — **both runtime `dependencies`** (the mandatory logging pair, `@rules/logging.md`). `pino-pretty` is imported at module load by `src/logger.ts` (used whenever `NODE_ENV !== "production"`), so it must be a `dependency`, **not** a devDependency: **tsup externalizes `dependencies` but bundles `devDependencies`**, and a bundled `pino-pretty` throws `Dynamic require of "tty" is not supported` in the ESM output. Rule of thumb: every package imported by shipped `src/` goes in `dependencies`.
-- **`cross-spawn ^7.0.6`** (runtime) + **`@types/cross-spawn ^6.0.6`** (dev): the only correct way to spawn `sf` cross-OS (`@rules/sf-cli.md`, `@rules/security.md`).
+- **`csv-stringify ^6.8.1`**: the **standalone package from the `csv` project** (`csv-stringify`, not the umbrella `csv` bundle) — import `csv-stringify` / `csv-stringify/sync` for the sync API (`@references/rules/output.md`).
+- **`exceljs ^4.4.0`**: the maintained **xlsx** choice. **Avoid SheetJS / `xlsx`** (supply-chain / security history) — do not substitute it (`@references/rules/output.md`).
+- **`pino ^10.3.1`** + **`pino-pretty ^13.1.3`** — **both runtime `dependencies`** (the mandatory logging pair, `@references/rules/logging.md`). `pino-pretty` is imported at module load by `src/logger.ts` (used whenever `NODE_ENV !== "production"`), so it must be a `dependency`, **not** a devDependency: **tsup externalizes `dependencies` but bundles `devDependencies`**, and a bundled `pino-pretty` throws `Dynamic require of "tty" is not supported` in the ESM output. Rule of thumb: every package imported by shipped `src/` goes in `dependencies`.
+- **`cross-spawn ^7.0.6`** (runtime) + **`@types/cross-spawn ^6.0.6`** (dev): the only correct way to spawn `sf` cross-OS (`@references/rules/sf-cli.md`, `@references/rules/security.md`).
 
 > **Version maintenance**: this table and these notes reflect the state validated at authoring time. Before pinning in a new project, re-confirm the current minors (`npm outdated`, the release notes) — they age. The caret rule and the structure stay; the numbers and notes are refreshed per project in Phase 1.
 
 ## Anti-patterns — what NOT to do
 
 - **Do not** add `dotenv` — `.env` is read natively (`process.loadEnvFile()` / `--env-file`).
-- **Do not** add a spinner/progress dependency (`ora`, `nanospinner`, `cli-progress`) — the progress reporter is hand-rolled, zero-dependency (`@rules/progress.md`), same rationale as the `table` formatter.
+- **Do not** add a spinner/progress dependency (`ora`, `nanospinner`, `cli-progress`) — the progress reporter is hand-rolled, zero-dependency (`@references/rules/progress.md`), same rationale as the `table` formatter.
 - **Do not** read `process.env` scattered across the code — the env layer is read **once** in `resolveConfig()`; modules receive the resolved `AppConfig`.
-- **Do not** put a token/password/secret in `.env` or `config.ts` — non-secret only; `sf` owns credentials, the tool stores at most a non-secret alias (`@rules/security.md`).
+- **Do not** put a token/password/secret in `.env` or `config.ts` — non-secret only; `sf` owns credentials, the tool stores at most a non-secret alias (`@references/rules/security.md`).
 - **Do not** commit `.env` — only `.env.example` (placeholder values).
 - **Do not** let a later cascade layer's `undefined` clobber an earlier value — `prune` before merge.
 - **Do not** trust an env value raw — validate it (`toLevel`, `toPositiveInt`); an invalid value falls back to the lower layer.
@@ -324,4 +324,4 @@ Versioning notes:
 
 ## Integrity verification
 
-Detailed in `@rules/verification.md`. Key points: a single `resolveConfig()` cascade `DEFAULTS < .env/env < flags`, resolved once in `cli.ts` and threaded down (no scattered `process.env` reads); env values parsed and validated (`toLevel`, `toPositiveInt`), `prune` applied so a later layer's `undefined` never clobbers an earlier value; `.env` non-secret only, loaded natively (no `dotenv`), gitignored with `.env.example` committed; `APP_VERSION` imported from `package.json` (never hand-written); relative imports extensionless (`moduleResolution: "bundler"`); dependency pins re-confirmed at generation within the documented peer ranges. Run silently; report only on a discrepancy.
+Detailed in `@references/rules/verification.md`. Key points: a single `resolveConfig()` cascade `DEFAULTS < .env/env < flags`, resolved once in `cli.ts` and threaded down (no scattered `process.env` reads); env values parsed and validated (`toLevel`, `toPositiveInt`), `prune` applied so a later layer's `undefined` never clobbers an earlier value; `.env` non-secret only, loaded natively (no `dotenv`), gitignored with `.env.example` committed; `APP_VERSION` imported from `package.json` (never hand-written); relative imports extensionless (`moduleResolution: "bundler"`); dependency pins re-confirmed at generation within the documented peer ranges. Run silently; report only on a discrepancy.

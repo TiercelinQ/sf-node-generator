@@ -43,13 +43,13 @@ A structured report (in the user's language) with `file:line` references. Option
 5. **Security angle** (always include) — verify and report:
    - Process spawn happens **only** in `src/sf/runner.ts` via `cross-spawn`; no `node:child_process` direct, no `shell: true`, no spawn from a `services`/`commands`/`output` module.
    - The `sf` args are an **array** with user values (alias, SOQL, paths) as **discrete elements** — never spliced into a command string.
-   - No token/secret is read, stored, or logged; the tool holds at most a non-secret alias; a `Result` `message`/`detail` never carries a secret (`@rules/security.md`).
+   - No token/secret is read, stored, or logged; the tool holds at most a non-secret alias; a `Result` `message`/`detail` never carries a secret (`@references/rules/security.md`).
    - A path from input (`--output`, `EXPORT_DIR`, an import/Apex file) is resolved and confined under the base dir (no traversal); `stdout` carries data only.
 
 6. **Report** (in the user's language):
    - What the code does (behavior).
    - How it connects across layers (dependencies, data flow, the `sf` call, the `Result → exit code` mapping).
-   - Any inconsistency vs the contract or the rules (`@rules/*`), with the rule named — including security (`@rules/security.md`).
+   - Any inconsistency vs the contract or the rules (`@references/rules/*`), with the rule named — including security (`@references/rules/security.md`).
    - `file:line` references.
    - **Flag any unverified assumption explicitly** — do not fabricate a runtime behavior you could not read (an `sf --json` field shape, a live org response).
 
@@ -70,9 +70,9 @@ Offer 2-4 concrete options, recommended one first. Do not ask when the scope is 
 - **Do not** report a behavior you inferred but did not read — mark it as an assumption and offer to verify.
 - **Do not** describe the layers in the abstract — anchor every claim to a `file:line`.
 - **Do not** silently pick one interpretation when several exist — ask.
-- **Do not** rewrite the README — this skill is read-only; at most flag it stale for a write skill (`@rules/readme.md`).
+- **Do not** rewrite the README — this skill is read-only; at most flag it stale for a write skill (`@references/rules/readme.md`).
 
 ## When the user asks something adjacent
 
 - **"And fix it"** → switch to `/sf-node-fix-issue` (bug) or `/sf-node-add-feature` (change), carrying the analysis findings.
-- **"Is this secure / well-architected?"** → compare against `@rules/security.md`, `@rules/architecture.md`, `@rules/sf-cli.md`, and `docs/specs/04-architect.md`; report deviations, do not refactor (that is `/sf-node-refactor-code`, on request).
+- **"Is this secure / well-architected?"** → compare against `@references/rules/security.md`, `@references/rules/architecture.md`, `@references/rules/sf-cli.md`, and `docs/specs/04-architect.md`; report deviations, do not refactor (that is `/sf-node-refactor-code`, on request).

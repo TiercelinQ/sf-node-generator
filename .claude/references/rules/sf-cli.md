@@ -2,7 +2,7 @@
 
 > **Mandatory, not opt-in.** Every tool this framework generates is coupled to Salesforce through the `sf` v2 CLI. The default scaffold is **runner + typed helpers + a starter `org` command group** (`list` / `use` / `login` / `logout`) **+ a `data query` / `data export` command** that demonstrates the runner and the `output/` formatters end to end. Targets the **`sf` v2 CLI only** — never `sfdx` (legacy). The tool never handles OAuth tokens — `sf` owns the auth flow and the OS keychain.
 
-The runner lives in **`src/sf/runner.ts`** and is the **only place in the whole tool that spawns a process**. Every layer reaches Salesforce through it: `commands` → `services` → `sf` (`@rules/architecture.md`). A command never spawns; a service never spawns; only `src/sf/` does.
+The runner lives in **`src/sf/runner.ts`** and is the **only place in the whole tool that spawns a process**. Every layer reaches Salesforce through it: `commands` → `services` → `sf` (`@references/rules/architecture.md`). A command never spawns; a service never spawns; only `src/sf/` does.
 
 ## Command catalog (source of truth for sf commands/flags)
 
@@ -13,16 +13,16 @@ This rule is the **hub** that routes every sf-aware skill to the command catalog
 3. Each catalog entry states the exact flags and whether `--json` / `--api-version` / `-o, --target-org` apply. The typed helpers below source their args from there.
 4. The catalog reflects `sf` v2 at a given release; field names/flags drift across versions. For anything uncertain or recent, confirm against the installed CLI with `sf <command> --help`.
 5. **Always verify an sObject's FIELDS via `describe` before writing any SOQL — never assume field names from memory.** The `sf-cli-reference/` catalog covers commands and flags, **not** the fields of a given object; a query naming a non-existent field fails at runtime with `INVALID_FIELD`. Confirm the exact field names (and types) with `sf sobject describe --sobject <Object> [--use-tooling-api] --target-org <org>` (add `--use-tooling-api` for Tooling objects such as `SecurityHealthCheck` / `SecurityHealthCheckRisks`). This is **design-time** verification. Parse the result **defensively**: the Tooling API often returns numeric/boolean fields as **strings** (e.g. `Score` comes back as `"52"`) — coerce (`Number(...)`), never test `typeof === "number"` on a raw Tooling value.
-6. **Interpreting a returned error** — when an `sf` result carries a Salesforce error (an Apex exception name, a DML `StatusCode` such as `FIELD_CUSTOM_VALIDATION_EXCEPTION`, a `LimitException`, or a compile error), read `sf-cli-reference/apex-errors.md` to turn the raw code/name into a clear `Result` `message` (`@rules/errors.md`); keep the raw code in `detail` for the log. This is **design-time** interpretation — no error dictionary is baked into the generated tool.
+6. **Interpreting a returned error** — when an `sf` result carries a Salesforce error (an Apex exception name, a DML `StatusCode` such as `FIELD_CUSTOM_VALIDATION_EXCEPTION`, a `LimitException`, or a compile error), read `sf-cli-reference/apex-errors.md` to turn the raw code/name into a clear `Result` `message` (`@references/rules/errors.md`); keep the raw code in `detail` for the log. This is **design-time** interpretation — no error dictionary is baked into the generated tool.
 
 ## Principle
 
 The tool shells out to the user's `sf` binary with `--json` and parses the envelope. Everything the tool needs (orgs, auth, SOQL, Tooling API, bulk, Apex, metadata) is an `sf` subcommand — **no `jsforce` / `@salesforce/core` dependency**.
 
 - `sf` is a **runtime prerequisite**; if absent → a clear error (the runner maps `ENOENT`). Documented in the README, never a hard npm dependency of the tool.
-- **Resolve `sf` cross-OS via `SF_CLI_PATH` env / the config `sfPath` key (no platform branch).** The composition root injects the resolver: `SF_CLI_PATH` wins, then `config.sfPath`, else the bare command `sf` from `PATH`. This covers non-standard installs (the standalone installer's bundled binary, custom paths) on every OS without an `if (win32)`. See `@rules/config.md`.
+- **Resolve `sf` cross-OS via `SF_CLI_PATH` env / the config `sfPath` key (no platform branch).** The composition root injects the resolver: `SF_CLI_PATH` wins, then `config.sfPath`, else the bare command `sf` from `PATH`. This covers non-standard installs (the standalone installer's bundled binary, custom paths) on every OS without an `if (win32)`. See `@references/rules/config.md`.
 - **Install (cross-OS, documented in the README, not imposed)**: the official `sf` installer bundles its own Node; `npm install -g @salesforce/cli` also works on the system Node. Either way the tool only needs `sf` reachable (PATH or `SF_CLI_PATH`).
-- **Use `cross-spawn`, not `node:child_process`.** On Windows the `sf` binary is a `sf.cmd` shim; a bare `child_process.spawn("sf", …, { shell: false })` fails with `ENOENT` (Node's security fix blocks running a `.cmd` without a shell). `cross-spawn` resolves the shim and runs it through `cmd.exe /d /s /c` with each argument quoted and escaped, but it doubles the escaping only for a shim under `node_modules/.bin`. The global npm shim (`%AppData%\npm\sf.cmd`) hands `%*` to a second `cmd.exe` parse, so an argument with an odd number of `"` followed by `&`, `|`, `<` or `>` runs a command (checked on cross-spawn 7.0.6, 2026-12-06). The runner therefore refuses any argument that contains `"`. Add `cross-spawn ^7.0.6` (dependency) + `@types/cross-spawn ^6.0.6` (dev), see `@rules/config.md`. `esModuleInterop` is on, so the default import works.
+- **Use `cross-spawn`, not `node:child_process`.** On Windows the `sf` binary is a `sf.cmd` shim; a bare `child_process.spawn("sf", …, { shell: false })` fails with `ENOENT` (Node's security fix blocks running a `.cmd` without a shell). `cross-spawn` resolves the shim and runs it through `cmd.exe /d /s /c` with each argument quoted and escaped, but it doubles the escaping only for a shim under `node_modules/.bin`. The global npm shim (`%AppData%\npm\sf.cmd`) hands `%*` to a second `cmd.exe` parse, so an argument with an odd number of `"` followed by `&`, `|`, `<` or `>` runs a command (checked on cross-spawn 7.0.6, 2026-12-06). The runner therefore refuses any argument that contains `"`. Add `cross-spawn ^7.0.6` (dependency) + `@types/cross-spawn ^6.0.6` (dev), see `@references/rules/config.md`. `esModuleInterop` is on, so the default import works.
 
 ## Runner — `src/sf/runner.ts`
 
@@ -96,7 +96,7 @@ export class SfRunner {
    * Run sf with a large text argument passed **inline when it fits**, or **spilled to a temp file** when it would overflow
    * the command line (Windows). Generic — any command with an inline flag + a file-input flag can use it: `sf data query`
    * (`--query` / `--file`), `sf data export bulk` (`--query` / `--query-file`), `sf data search` (`--query` / `--file`).
-   * The temp file (non-secret SOQL) lives under the OS temp dir and is always removed (@rules/security.md).
+   * The temp file (non-secret SOQL) lives under the OS temp dir and is always removed (@references/rules/security.md).
    */
   async runWithLargeArg<T>(baseArgs: string[], large: LargeArg): Promise<Result<T>> {
     const inline = [...baseArgs, large.inlineFlag, large.value];
@@ -119,11 +119,11 @@ export class SfRunner {
 }
 ```
 
-- `spawn(bin, [...args, "--json"])` via **`cross-spawn`**: argument array. On Windows cross-spawn runs the `.cmd` shim through `cmd.exe`, so `run()` first refuses any argument that contains `"`, the only character that breaks out of a quoted argument through the global npm shim. User values (alias, SOQL, paths) are **separate array elements**, never spliced into a string; SOQL string literals use single quotes. Together this is the command-injection guard (`@rules/security.md`).
-- The runner returns `Result<T>` (`@rules/errors.md`) — never throws across a layer. The command boundary maps a failed `Result` to a `stderr` message + a non-zero exit code (`@rules/cli.md`); the `sf` runner itself never calls `process.exit`.
+- `spawn(bin, [...args, "--json"])` via **`cross-spawn`**: argument array. On Windows cross-spawn runs the `.cmd` shim through `cmd.exe`, so `run()` first refuses any argument that contains `"`, the only character that breaks out of a quoted argument through the global npm shim. User values (alias, SOQL, paths) are **separate array elements**, never spliced into a string; SOQL string literals use single quotes. Together this is the command-injection guard (`@references/rules/security.md`).
+- The runner returns `Result<T>` (`@references/rules/errors.md`) — never throws across a layer. The command boundary maps a failed `Result` to a `stderr` message + a non-zero exit code (`@references/rules/cli.md`); the `sf` runner itself never calls `process.exit`.
 - Parse **defensively**: `sf` field names vary across CLI versions. Read the `status` / `result` envelope, guard missing fields, and verify the actual shape at generation time against the installed `sf`.
-- Map a non-zero `status` / `ENOENT` / unparseable output to a `Result` error. Named errors (`SfCliNotFoundError`, `SfCommandError`) live in `src/errors.ts` for the cases a service wants to raise instead of returning (`@rules/errors.md`).
-- The runner stays **uninstrumented for progress** — the surrounding **service** wraps each `sf` operation with a `progress.step` (the spinner animates during the async spawn); `sf/` keeps its purity (`@rules/progress.md`, `@rules/architecture.md`).
+- Map a non-zero `status` / `ENOENT` / unparseable output to a `Result` error. Named errors (`SfCliNotFoundError`, `SfCommandError`) live in `src/errors.ts` for the cases a service wants to raise instead of returning (`@references/rules/errors.md`).
+- The runner stays **uninstrumented for progress** — the surrounding **service** wraps each `sf` operation with a `progress.step` (the spinner animates during the async spawn); `sf/` keeps its purity (`@references/rules/progress.md`, `@references/rules/architecture.md`).
 - **Windows command-line length** — on Windows `sf` is a `.cmd` shim run via cmd.exe, which rejects a command line over ~8191 chars, so a large inline argument (a many-field SOQL, a long `WHERE IN`) overflows before `sf` even starts. `run()` **guards** the assembled length and returns a **clear `Result` error** (never the opaque "Réponse sf illisible") when it would overflow; `runWithLargeArg()` **spills** the large argument to a temp file and switches to the command's file-input flag when needed. Generic, not query-specific — see below.
 
 ## Windows command-line length — robust length handling
@@ -135,7 +135,7 @@ Failure mode: `sf` is a Windows `.cmd` shim launched through cmd.exe (~8191-char
    - `sf data query --use-tooling-api` → inline `--query`, file `--file`.
    - `sf data export bulk` → inline `--query`, file `--query-file`.
    - `sf data search` (SOSL) → inline `--query`, file `--file`.
-   The temp file holds non-secret SOQL under the OS temp dir and is **always removed** (`finally`, `@rules/security.md`).
+   The temp file holds non-secret SOQL under the OS temp dir and is **always removed** (`finally`, `@references/rules/security.md`).
 2. **Length guard (defensive backstop).** `run()` checks the assembled command line against `cmdLineBudget` (default **6000** chars on Windows, generous elsewhere — injectable for tests) and returns a **clear** `Result` error if it would overflow, so any command that did not spill (a future helper, a huge flag value) fails with an actionable message instead of the opaque parse error. A secondary check maps a cmd.exe "too long" / "trop longue" message to the same clear error.
 
 Any new helper carrying a potentially-large text argument (SOQL, SOSL, a long value list) **must** route it through `runWithLargeArg` with the correct inline/file flag pair from the catalog — never `run()` with a raw inline arg.
@@ -205,23 +205,23 @@ export class SfHelpers {
 }
 ```
 
-- **Every helper's command and flags are verified against the catalog** (the comment after each signature points at its section file). Do not guess a flag — look it up: orgs/auth/config → `auth-orgs.md`, `query` / `queryTooling` / `bulkExport` / `bulkImport` → `data.md`, `runApex` → `apex.md`, project-scoped deploy/retrieve → `metadata-deploy.md` (`@rules/sfdx-project.md`).
-- **`--target-org` is "required" *or* a default org.** The catalog marks `-o, --target-org` **(required)** for the `data` / `apex` commands (`data.md`, `apex.md`), but `sf` satisfies it from a **configured default org** (`sf config set target-org`, or the `SF_TARGET_ORG` / `config.targetOrg` the tool sets) when the flag is absent — it is not a hard failure. That is why every helper takes `org?` optional and appends `--target-org` **only when a caller supplies one**, falling back to the default otherwise (`@rules/config.md` `targetOrg`). Read the catalog's "(required)" as "required unless a default target-org is set".
+- **Every helper's command and flags are verified against the catalog** (the comment after each signature points at its section file). Do not guess a flag — look it up: orgs/auth/config → `auth-orgs.md`, `query` / `queryTooling` / `bulkExport` / `bulkImport` → `data.md`, `runApex` → `apex.md`, project-scoped deploy/retrieve → `metadata-deploy.md` (`@references/rules/sfdx-project.md`).
+- **`--target-org` is "required" *or* a default org.** The catalog marks `-o, --target-org` **(required)** for the `data` / `apex` commands (`data.md`, `apex.md`), but `sf` satisfies it from a **configured default org** (`sf config set target-org`, or the `SF_TARGET_ORG` / `config.targetOrg` the tool sets) when the flag is absent — it is not a hard failure. That is why every helper takes `org?` optional and appends `--target-org` **only when a caller supplies one**, falling back to the default otherwise (`@references/rules/config.md` `targetOrg`). Read the catalog's "(required)" as "required unless a default target-org is set".
 - Model the return types **defensively** in `src/types.ts` — only the fields the tool reads, all optional where `sf` may omit them:
   - `OrgInfo`: `alias?`, `username`, `orgId?`, `instanceUrl?`, `connectedStatus?` (`"Connected"`, `"RefreshTokenAuthError"`…), `isDefaultUsername?`, `isScratch?`.
   - `QueryResult`: `totalSize`, `done`, `records: Record<string, unknown>[]` (or a generic `QueryResult<T>`).
   - `BulkJobInfo`, `ApexRunResult`: the few fields the tool surfaces (job id / status, success / compiled / logs) — kept minimal and optional.
-- The `data query` command reads `result.records` from the helper, then routes them through the **`output/` formatters** (`@rules/output.md`) — never `console.log(JSON.stringify(...))`. For large exports, prefer `bulkExport` (server-side pagination via `sf data export bulk`) over an in-memory `query` (see `@rules/output.md` "large result sets").
+- The `data query` command reads `result.records` from the helper, then routes them through the **`output/` formatters** (`@references/rules/output.md`) — never `console.log(JSON.stringify(...))`. For large exports, prefer `bulkExport` (server-side pagination via `sf data export bulk`) over an in-memory `query` (see `@references/rules/output.md` "large result sets").
 
 ## Auth orchestration
 
 - The tool **drives** `sf org login/logout` and `sf config set target-org`; it never reads, writes, or stores a token. `sf` performs the OAuth web flow and stores tokens in its own OS keychain.
 - **"Reconnect on expired token"** = re-run `sf org login web` for that alias, triggered when `connectedStatus === "RefreshTokenAuthError"` (read from `listOrgs()` / `sf org display`).
-- The tool may persist at most a **non-secret** org alias (in config, `@rules/config.md`); never a token (`@rules/security.md`). Nothing the tool writes is a secret.
+- The tool may persist at most a **non-secret** org alias (in config, `@references/rules/config.md`); never a token (`@references/rules/security.md`). Nothing the tool writes is a secret.
 
 ## Starter `org` command group + `data` command (default scaffold)
 
-The layering (`@rules/architecture.md`) is `commands` → `services` → `sf` + `output`. The starter scaffold spans these files:
+The layering (`@references/rules/architecture.md`) is `commands` → `services` → `sf` + `output`. The starter scaffold spans these files:
 
 | File | Role |
 | ---- | ---- |
@@ -232,15 +232,15 @@ The layering (`@rules/architecture.md`) is `commands` → `services` → `sf` + 
 | `src/commands/data.ts` | `data query <soql>` / `data export <soql>` — demonstrates the runner + the `output/` formatters. |
 
 - `org use <alias>` → `setDefaultOrg` (`sf config set target-org=<alias>`); `org login` → `loginWeb`; `org logout` → `logout`; `org list` → `listOrgs` (mark the default and the connection status).
-- Each command **validates its input** (alias non-empty, SOQL present) before calling the service, and maps a failed `Result` to `stderr` + exit code at the boundary (`@rules/cli.md`). Business logic stays in the service; process execution stays in `src/sf/`.
-- Every dataset a command emits goes through `formatOutput(...)` (`@rules/output.md`) with an explicit `{ format, destination }` — `stdout` carries data, `stderr` carries logs.
+- Each command **validates its input** (alias non-empty, SOQL present) before calling the service, and maps a failed `Result` to `stderr` + exit code at the boundary (`@references/rules/cli.md`). Business logic stays in the service; process execution stays in `src/sf/`.
+- Every dataset a command emits goes through `formatOutput(...)` (`@references/rules/output.md`) with an explicit `{ format, destination }` — `stdout` carries data, `stderr` carries logs.
 
 ## Coupling modes
 
 The coupling mode is chosen in Phase 1 and is a fixed property of the tool:
 
 - **`standalone`** — the org is reached via `sf`, no SFDX project. Only the org-level helpers above are scaffolded.
-- **`sfdx-project`** — the tool runs inside an `sfdx-project.json` folder and **adds project-scoped commands** (`deploy` / `retrieve`) on top of the same runner. Detection, `.forceignore`, the project-scoped `sf project ...` subcommands, and the mode guard are detailed in **`@rules/sfdx-project.md`**.
+- **`sfdx-project`** — the tool runs inside an `sfdx-project.json` folder and **adds project-scoped commands** (`deploy` / `retrieve`) on top of the same runner. Detection, `.forceignore`, the project-scoped `sf project ...` subcommands, and the mode guard are detailed in **`@references/rules/sfdx-project.md`**.
 
 Both modes use the same `SfRunner` and the same `Result<T>` contract.
 
@@ -254,10 +254,10 @@ Both modes use the same `SfRunner` and the same `Result<T>` contract.
 - **Do not** add `jsforce` / `@salesforce/core` for the v1 use cases — the CLI covers them.
 - **Do not** assume exact `sf --json` field names — parse defensively and verify against the installed CLI.
 - **Do not** target `sfdx` (legacy) — `sf` v2 only.
-- **Do not** emit a dataset with `console.log(JSON.stringify(...))` from a command — route it through the `output/` formatters (`@rules/output.md`).
+- **Do not** emit a dataset with `console.log(JSON.stringify(...))` from a command — route it through the `output/` formatters (`@references/rules/output.md`).
 - **Do not** pass a potentially-large SOQL/SOSL/value inline via `run()` on Windows — route it through `runWithLargeArg` (inline when it fits, temp `--file` / `--query-file` when it would overflow the ~8191-char command line).
 - **Do not** let a command-line-too-long failure surface as the opaque "Réponse sf illisible" — the runner guards the assembled length and returns a clear, actionable error.
 
 ## Integrity verification
 
-Detailed in `@rules/verification.md`. Key points: every `sf` call goes through `SfRunner.run` (`cross-spawn`, args array, `--json` appended) — the only spawner in the tool; the binary is resolved from `SF_CLI_PATH` / `config.sfPath` / PATH with no platform branch, and `ENOENT` maps to a clear "sf not found" `Result` error; every helper's command and flags are traceable to a `sf-cli-reference/` section (never invented; sObject fields verified via `describe` before writing SOQL); no token read, stored, or logged; a potentially-large SOQL/SOSL is routed through `runWithLargeArg` (inline when it fits, temp-file spill otherwise, file always removed) and `run()` guards the Windows command-line length with a clear, actionable error; `sf` v2 only, never `sfdx`. Run silently; report only on a discrepancy.
+Detailed in `@references/rules/verification.md`. Key points: every `sf` call goes through `SfRunner.run` (`cross-spawn`, args array, `--json` appended) — the only spawner in the tool; the binary is resolved from `SF_CLI_PATH` / `config.sfPath` / PATH with no platform branch, and `ENOENT` maps to a clear "sf not found" `Result` error; every helper's command and flags are traceable to a `sf-cli-reference/` section (never invented; sObject fields verified via `describe` before writing SOQL); no token read, stored, or logged; a potentially-large SOQL/SOSL is routed through `runWithLargeArg` (inline when it fits, temp-file spill otherwise, file always removed) and `run()` guards the Windows command-line length with a clear, actionable error; `sf` v2 only, never `sfdx`. Run silently; report only on a discrepancy.

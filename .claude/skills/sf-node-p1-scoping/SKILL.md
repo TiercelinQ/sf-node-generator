@@ -44,30 +44,30 @@ Start with the objective, then establish the project name and root (name → loc
 > **Execution modes detection (before the call)** - the recommendation for the execution-modes question comes from the objective, never from a fixed default. Read the objective: if it describes work that needs several inputs from a person in sequence (picking a file or a target, a confirmation, a dry run before the real run, the same action repeated on several items), recommend **`Flags + guided assistant`**; if it describes unattended or scheduled work, or a job with a single input, recommend **`Flags only`**. State the one-line rationale before the call, built from the objective's own wording.
 
 2. **`AskUserQuestion` — one call, 4 questions** (each with a recommended option and a one-line consequence so an Apex developer sees what the choice changes):
-   - **Coupling mode** (@rules/sfdx-project.md · @rules/sf-cli.md): `standalone` — reach the org via `sf`, no project folder (recommended unless the objective needs a source tree) · `sfdx-project` — the tool runs inside an `sfdx-project.json` folder and gains `deploy` / `retrieve` / source commands. The detection above sets which is recommended. If `sfdx-project` is chosen, **afterwards** ask the SFDX project folder path as free-form text (`SFDX project folder? (the one holding sfdx-project.json)`), or detect an `sfdx-project.json` under the chosen root.
-   - **Output formats** (@rules/output.md): `JSON + table` (recommended — JSON to pipe into `jq`/CI, table to read on screen) · `JSON only` · `CSV` · the **Other** option covers `xlsx`, a custom combination, or a multi-select. `AskUserQuestion`'s `multiSelect` may be used to pick several. All four formatters ship in `output/` regardless; the selection only sets the **default `--format`** and the formats surfaced in `--help` / the README.
-   - **Automated tests** (`vitest`, @rules/tests.md): `Yes` (recommended — a `test/` suite and one extra delivery batch) · `No` (no test files, one fewer batch).
-   - **Execution modes** (@rules/cli.md): `Flags only` - one command with its arguments, or several command lines run one after the other (script, cron, CI); the tool never asks anything in the terminal · `Flags + guided assistant` - the same flags, plus: run with no argument in a terminal, the tool asks a series of questions (inputs, choices, confirmations) and then runs one or several commands for you, so nobody has to write the command line (`@clack/prompts`, always guarded: never asked outside a terminal, never under `--yes`). The detection above sets which one is recommended. Phase 2 then asks which commands form a multi-step flow, and Phase 3 fixes each assistant's questions.
+   - **Coupling mode** (@references/rules/sfdx-project.md · @references/rules/sf-cli.md): `standalone` — reach the org via `sf`, no project folder (recommended unless the objective needs a source tree) · `sfdx-project` — the tool runs inside an `sfdx-project.json` folder and gains `deploy` / `retrieve` / source commands. The detection above sets which is recommended. If `sfdx-project` is chosen, **afterwards** ask the SFDX project folder path as free-form text (`SFDX project folder? (the one holding sfdx-project.json)`), or detect an `sfdx-project.json` under the chosen root.
+   - **Output formats** (@references/rules/output.md): `JSON + table` (recommended — JSON to pipe into `jq`/CI, table to read on screen) · `JSON only` · `CSV` · the **Other** option covers `xlsx`, a custom combination, or a multi-select. `AskUserQuestion`'s `multiSelect` may be used to pick several. All four formatters ship in `output/` regardless; the selection only sets the **default `--format`** and the formats surfaced in `--help` / the README.
+   - **Automated tests** (`vitest`, @references/rules/tests.md): `Yes` (recommended — a `test/` suite and one extra delivery batch) · `No` (no test files, one fewer batch).
+   - **Execution modes** (@references/rules/cli.md): `Flags only` - one command with its arguments, or several command lines run one after the other (script, cron, CI); the tool never asks anything in the terminal · `Flags + guided assistant` - the same flags, plus: run with no argument in a terminal, the tool asks a series of questions (inputs, choices, confirmations) and then runs one or several commands for you, so nobody has to write the command line (`@clack/prompts`, always guarded: never asked outside a terminal, never under `--yes`). The detection above sets which one is recommended. Phase 2 then asks which commands form a multi-step flow, and Phase 3 fixes each assistant's questions.
 
 ## 2. Framework-fixed defaults (stated, not asked)
 
 State these once so the user knows what is non-negotiable — do **not** ask them:
 
 - **CLI parser** = `commander` (`node:util parseArgs` only for a 1-2 script project).
-- **Logger** = `pino` (file + `stderr`, `pino-pretty` in dev — @rules/logging.md).
-- **Runtime feedback** = progress reporter (`src/progress.ts`) — steps/spinner + bar on `stderr`, auto-on a TTY, `--no-progress` to disable (@rules/progress.md).
+- **Logger** = `pino` (file + `stderr`, `pino-pretty` in dev — @references/rules/logging.md).
+- **Runtime feedback** = progress reporter (`src/progress.ts`) — steps/spinner + bar on `stderr`, auto-on a TTY, `--no-progress` to disable (@references/rules/progress.md).
 - **Language / module** = TypeScript strict + ESM (`"type": "module"`).
 - **Build / dev** = `tsup` (bundle `dist/cli.js`, shebang) · `tsx` (dev) · `tsc --noEmit` (typecheck).
-- **Salesforce** = coupling mandatory, **`sf` v2 only** (never legacy `sfdx`); `cross-spawn` runner; the tool never handles tokens — `sf` owns the OS keychain (@rules/sf-cli.md · @rules/security.md).
-- **Error / feedback** = `Result<T>` + named errors, `stdout` = data / `stderr` = logs, exit codes `0`/`1`/`2` (@rules/errors.md · @rules/cli.md).
+- **Salesforce** = coupling mandatory, **`sf` v2 only** (never legacy `sfdx`); `cross-spawn` runner; the tool never handles tokens — `sf` owns the OS keychain (@references/rules/sf-cli.md · @references/rules/security.md).
+- **Error / feedback** = `Result<T>` + named errors, `stdout` = data / `stderr` = logs, exit codes `0`/`1`/`2` (@references/rules/errors.md · @references/rules/cli.md).
 
 ### Project-shape defaults (stated, not asked — overridable on request)
 
 These three were previously questions. Each has one sensible default for an internal Salesforce tool, and an Apex developer rarely has the Node context to choose meaningfully up front — so **state the default, do not ask**. The user overrides only by saying so.
 
-- **Execution shape** (@rules/architecture.md) = single CLI with subcommands (`mytool org list`, `mytool data query …`). Override on request: `+ standalone npm run scripts` (adds `scripts/` for one-off jobs) or `library + bins` (also a programmatic API — `tsup` emits `.d.ts`, @rules/config.md).
-- **Distribution** (@rules/config.md) = local repo (private/internal, run via `npm run` / `node dist/cli.js`). Override on request: `npm package` (published, `"files": ["dist"]`) or `bundled single-file exe`.
-- **Config strategy** (@rules/config.md) = full cascade `config.ts < .env < flags` (the complete `resolveConfig()`). Override on request: `.env + flags` or `flags + config.ts only`.
+- **Execution shape** (@references/rules/architecture.md) = single CLI with subcommands (`mytool org list`, `mytool data query …`). Override on request: `+ standalone npm run scripts` (adds `scripts/` for one-off jobs) or `library + bins` (also a programmatic API — `tsup` emits `.d.ts`, @references/rules/config.md).
+- **Distribution** (@references/rules/config.md) = local repo (private/internal, run via `npm run` / `node dist/cli.js`). Override on request: `npm package` (published, `"files": ["dist"]`) or `bundled single-file exe`.
+- **Config strategy** (@references/rules/config.md) = full cascade `config.ts < .env < flags` (the complete `resolveConfig()`). Override on request: `.env + flags` or `flags + config.ts only`.
 
 State them in **one line** (user's language), e.g.: "Défauts appliqués — CLI à sous-commandes, dépôt local, config en cascade `config.ts < .env < flags`. Pour en changer (scripts autonomes, paquet npm/exe, config réduite), dis-le maintenant ; sinon on continue." Only if the user asks to change one do you turn it into an `AskUserQuestion`.
 
@@ -85,7 +85,7 @@ The real command count is not known yet (commands are elicited in Phase 2). The 
 
 Any library outside the validated stack is proposed and validated **here** — none can be added later without the deviation protocol (Phase 4). Candidates tied to the answers above:
 
-- a schema/validation lib (`zod`) — otherwise data crossing a trust boundary is validated with hand-written TS type guards (@rules/security.md).
+- a schema/validation lib (`zod`) — otherwise data crossing a trust boundary is validated with hand-written TS type guards (@references/rules/security.md).
 - `@clack/prompts` — only if **Execution modes = Flags + guided assistant** (the execution-modes question).
 
 State the resolved library list (it may be "none beyond the fixed stack").

@@ -74,4 +74,4 @@ Verification: <level and commands run, exit codes; or "not run: <reason>">
 Blocked: <sub-task, cause, question for the user> (only if blocked)
 ```
 
-Keep it short: the caller reads it and decides what to show the user.
+One line per field by default; use more when a cause, an error output or a question does not fit on one. The caller reads the report and decides what to show the user.

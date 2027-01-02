@@ -19,6 +19,12 @@ Execute every task of the creation plan without pause, stop only on the conditio
 
 The full project source on disk (written by the executor) + every box of the plan ticked + `README.md` + verified build + delivery files.
 
+## Questions and replies
+
+- Ask only the questions and validations that this skill, or a rule it applies, calls for. For any other unclear detail, choose the most sensible option, keep going and say what you chose: here this wins over the "ask if uncertain" lines of `CLAUDE.md` (REASONING). Otherwise, stop to ask only before a step that is risky or hard to undo and that the user has not approved.
+- A gap in the contract, the solution design or the plan is not such a detail: it stays a stop (Stop protocol below).
+- The short confirmations and the lists asked for in `CLAUDE.md` (COMMUNICATION) are a default, not a limit: use full sentences to explain a choice, a risk, a failure or what a question changes.
+
 ---
 
 **Phase banner (show first)** — before anything else, output the phase banner as plain Markdown in the user's language, **never inside a code block or fenced block**. Three blocks, each on its own line: (1) H2 heading: Phase 5/5 — Development; (2) progress line: Scoping ✓ · Features ✓ · Surfaces ✓ · Architecture ✓ · ▶ Development; (3) intent in italics: Execute the plan, then deliver the tool. See `## PIPELINE` in `CLAUDE.md`.

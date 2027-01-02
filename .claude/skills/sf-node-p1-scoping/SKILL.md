@@ -19,6 +19,11 @@ Lock the project parameters (coupling mode, output formats, tests, execution mod
 
 `docs/specs/01-scoping.md` (written in the user's language) + on-screen summary.
 
+## Questions and replies
+
+- Ask only the questions and validations that this skill, or a rule it applies, calls for. For any other unclear detail, choose the most sensible option, keep going and say what you chose: here this wins over the "ask if uncertain" lines of `CLAUDE.md` (REASONING). Otherwise, stop to ask only before a step that is risky or hard to undo and that the user has not approved.
+- The short confirmations and the lists asked for in `CLAUDE.md` (COMMUNICATION) are a default, not a limit: use full sentences to explain a choice, a risk, a failure or what a question changes.
+
 ---
 
 ## 1. Questions

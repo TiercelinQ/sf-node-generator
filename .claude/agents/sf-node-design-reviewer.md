@@ -50,4 +50,4 @@ Findings: <n> | no finding
 - <file> <section or task ID>: <problem> -> <correction proposed>
 ```
 
-One line per finding, the most blocking first. Keep it short: the caller reads it and corrects.
+One bullet per finding, the most blocking first: one line by default, more when the problem or the correction does not fit on one. The caller reads the report and corrects.

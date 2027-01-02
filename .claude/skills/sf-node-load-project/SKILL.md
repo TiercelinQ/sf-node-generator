@@ -17,7 +17,12 @@ Understand the tool's layered structure and confirm the rules apply to any later
 
 ## Deliverable
 
-A one-block confirmation (in the user's language) of the loaded project.
+A confirmation block (in the user's language) of the loaded project, followed by what the user must know before a change.
+
+## Questions and replies
+
+- Ask only the questions and validations that this skill, or a rule it applies, calls for. For any other unclear detail, choose the most sensible option, keep going and say what you chose: here this wins over the "ask if uncertain" lines of `CLAUDE.md` (REASONING). Otherwise, stop to ask only before a step that is risky or hard to undo and that the user has not approved.
+- The short confirmations and the lists asked for in `CLAUDE.md` (COMMUNICATION) are a default, not a limit: use full sentences to explain a choice, a risk, a failure or what a question changes.
 
 ---
 
@@ -35,7 +40,7 @@ Use the native Claude Code tools (no shell — Windows-compatible):
 2. **Detect the coupling mode**: `sfdx-project` if `src/sf/project.ts` and a root `sfdx-project.json` are present, else `standalone` (@references/rules/sfdx-project.md).
 3. **Detect tests** via `Glob` `test/**/*.test.*` → count the files for the Tests line.
 4. Read `package.json` and walk `src/` to confirm the layered structure (`cli.ts` · `services/` · `sf/` · `commands/` · `output/` · shared `config`/`logger`/`types`/`errors`), the registered command groups, and the wired output formats.
-5. Confirm take-over with this exact format (in the user's language):
+5. Confirm take-over with this block (in the user's language). Its labels and their order are fixed. Leave out a line that does not apply to this project, and write below the block, in sentences, what the user must know before a change (deviation, blocked plan, file that could not be read):
 
 Project loaded: [TOOL_NAME] v[VERSION]
 

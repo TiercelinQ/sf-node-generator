@@ -1,7 +1,7 @@
 ---
 name: sf-node-p2-featuring
 description: Phase 2 of the sf-node CLI generation cycle — command elicitation, MoSCoW prioritization, v1.0 scope, execution flows, blocking validation before Phase 3, written to the featuring spec.
-model: claude-opus-5-5
+model: claude-opus-5-6
 effort: high
 ---
 

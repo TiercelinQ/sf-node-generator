@@ -21,7 +21,7 @@ The tool shells out to the user's `sf` binary with `--json` and parses the envel
 
 - `sf` is a **runtime prerequisite**; if absent → a clear error (the runner maps `ENOENT`). Documented in the README, never a hard npm dependency of the tool.
 - **Resolve `sf` cross-OS via `SF_CLI_PATH` env / the config `sfPath` key.** The composition root injects the resolver: `SF_CLI_PATH` wins, then `config.sfPath`, else the bare command `sf`, resolved from `PATH` by `findOnPath` below. This covers non-standard installs (the standalone installer's bundled binary, custom paths) on every OS. See `@references/rules/config.md`.
-- **Never resolve `sf` from the current directory**: on Windows, both `cross-spawn` (its `which` lookup) and `cmd.exe` look in the current directory before PATH, so a `sf.cmd` dropped in the folder the tool is run from would run instead of the CLI (checked on cross-spawn 7.0.6, 2027-01-01). `findOnPath` returns the absolute path found in PATH only (the quotes around an entry are removed, an empty or relative entry is skipped), and the child gets `NoDefaultCurrentDirectoryInExePath=1`, which covers the `node` call inside the shim. Both are needed: the absolute path alone still lets a planted `node.cmd` run.
+- **Never resolve `sf` from the current directory**: on Windows, both `cross-spawn` (its `which` lookup) and `cmd.exe` look in the current directory before PATH, so a `sf.cmd` dropped in the folder the tool is run from would run instead of the CLI (checked on cross-spawn 7.0.6, 2027-01-01). `findOnPath` returns the absolute path found in PATH only (the quotes around an entry are removed, an empty or relative entry is skipped), and the child gets `NoDefaultCurrentDirectoryInExePath=1` and the same cleaned PATH, which cover the `node` call inside the shim. All are needed: the absolute path alone still lets a planted `node.cmd` run, and the variable does not cover a `.` written in PATH (checked with a fake `node.cmd`, 2027-01-02).
 - **Install (cross-OS, documented in the README, not imposed)**: the official `sf` installer bundles its own Node; `npm install -g @salesforce/cli` also works on the system Node. Either way the tool only needs `sf` reachable (PATH or `SF_CLI_PATH`).
 - **Use `cross-spawn`, not `node:child_process`.** On Windows the `sf` binary is a `sf.cmd` shim; a bare `child_process.spawn("sf", …, { shell: false })` fails with `ENOENT` (Node's security fix blocks running a `.cmd` without a shell). `cross-spawn` resolves the shim and runs it through `cmd.exe /d /s /c` with each argument quoted and escaped, but it doubles the escaping only for a shim under `node_modules/.bin`. The global npm shim (`%AppData%\npm\sf.cmd`) hands `%*` to a second `cmd.exe` parse, so an argument with an odd number of `"` followed by `&`, `|`, `<` or `>` runs a command (checked on cross-spawn 7.0.6, 2026-12-06). The runner therefore refuses any argument that contains `"`. Add `cross-spawn ^7.0.6` (dependency) + `@types/cross-spawn ^6.0.6` (dev), see `@references/rules/config.md`. `esModuleInterop` is on, so the default import works.
 - **No line break in an argument**: `cmd.exe` stops reading the line there, which drops the rest, `--json` included (checked with a fake `sf.cmd`, 2027-01-02). `run()` refuses such a value; a helper that takes a free text (SOQL, SOSL) replaces its line breaks with spaces before the call, whether the text then goes inline or to the temp file: `soql.replace(/[\r\n]+/g, " ")`.
@@ -38,13 +38,16 @@ import type { Result } from "../types";
 
 const NOT_FOUND = "Salesforce CLI (sf) introuvable. Installez le CLI ou définissez SF_CLI_PATH.";
 
+/** Folders of PATH without quotes (Windows accepts them around an entry). An empty or relative entry means the current directory: left out. */
+function pathDirs(): string[] {
+  return (process.env.PATH ?? "").split(delimiter).map((entry) => entry.replace(/"/g, "")).filter((dir) => isAbsolute(dir));
+}
+
 /** Absolute path of `bin` in PATH, never in the current directory. Only Windows searches it: elsewhere, or for a configured path, `bin` is returned as is. */
 function findOnPath(bin: string): string | undefined {
   if (process.platform !== "win32" || /[\\/]/.test(bin)) return bin;
   const exts = (process.env.PATHEXT ?? ".COM;.EXE;.BAT;.CMD").split(";");
-  for (const entry of (process.env.PATH ?? "").split(delimiter)) {
-    const dir = entry.replace(/"/g, "");   // Windows accepts an entry written between quotes
-    if (!isAbsolute(dir)) continue;   // an empty or relative entry means the current directory
+  for (const dir of pathDirs()) {
     const found = exts.map((ext) => join(dir, bin + ext)).find((file) => existsSync(file));
     if (found) return found;
   }
@@ -90,7 +93,8 @@ export class SfRunner {
     if (!bin) return this.fail(NOT_FOUND);
     return new Promise((resolve) => {
       const child = spawn(bin, [...args, "--json"], {   // cross-spawn, args array
-        env: { ...process.env, NoDefaultCurrentDirectoryInExePath: "1" },   // cmd.exe: no lookup in the current directory
+        // No lookup in the current directory, neither by cmd.exe nor through a "." written in PATH.
+        env: { ...process.env, PATH: pathDirs().join(delimiter), NoDefaultCurrentDirectoryInExePath: "1" },
       });
       child.stdout?.setEncoding("utf8");                 // cross-spawn types streams as nullable
       child.stderr?.setEncoding("utf8");
@@ -274,7 +278,7 @@ Both modes use the same `SfRunner` and the same `Result<T>` contract.
 
 - **Do not** build the `sf` command as a concatenated string or use `shell: true` with interpolated input — pass an args array via `cross-spawn`.
 - **Do not** remove the `"` guard or the line-break guard of `run()`, or call `spawn` outside `run()`: cross-spawn escapes a global npm `sf.cmd` only once.
-- **Do not** pass the bare name `sf` to `spawn`: go through `findOnPath`, and keep `NoDefaultCurrentDirectoryInExePath` in the child environment.
+- **Do not** pass the bare name `sf` to `spawn`: go through `findOnPath`, and keep `NoDefaultCurrentDirectoryInExePath` and the PATH of `pathDirs` in the child environment.
 - **Do not** call `node:child_process.spawn("sf", …)` directly — on Windows it fails to resolve the `sf.cmd` shim (`ENOENT`). Use `cross-spawn`.
 - **Do not** spawn `sf` from a `services/` or `commands/` module — the runner lives in `src/sf/runner.ts` and is the only spawner; other layers call it.
 - **Do not** read, store, or log an org token — `sf` owns tokens; the tool stores at most a non-secret alias.
@@ -287,4 +291,4 @@ Both modes use the same `SfRunner` and the same `Result<T>` contract.
 
 ## Integrity verification
 
-Detailed in `@references/rules/verification.md`. Key points: every `sf` call goes through `SfRunner.run` (`cross-spawn`, args array, `--json` appended) — the only spawner in the tool; `run()` refuses an argument containing `"` or a line break, and the SOQL helpers replace line breaks with spaces; output decoded with `setEncoding("utf8")` on each stream; the binary is resolved from `SF_CLI_PATH` / `config.sfPath` / PATH (`findOnPath`, never the current directory, `NoDefaultCurrentDirectoryInExePath` set for the child), and `ENOENT` maps to a clear "sf not found" `Result` error; every helper's command and flags are traceable to a `sf-cli-reference/` section (never invented; sObject fields verified via `describe` before writing SOQL); no token read, stored, or logged; a potentially-large SOQL/SOSL is routed through `runWithLargeArg` (inline when it fits, temp-file spill otherwise, file always removed) and `run()` guards the Windows command-line length with a clear, actionable error; `sf` v2 only, never `sfdx`. Run silently; report only on a discrepancy.
+Detailed in `@references/rules/verification.md`. Key points: every `sf` call goes through `SfRunner.run` (`cross-spawn`, args array, `--json` appended) — the only spawner in the tool; `run()` refuses an argument containing `"` or a line break, and the SOQL helpers replace line breaks with spaces; output decoded with `setEncoding("utf8")` on each stream; the binary is resolved from `SF_CLI_PATH` / `config.sfPath` / PATH (`findOnPath`, never the current directory, `NoDefaultCurrentDirectoryInExePath` and a cleaned PATH for the child), and `ENOENT` maps to a clear "sf not found" `Result` error; every helper's command and flags are traceable to a `sf-cli-reference/` section (never invented; sObject fields verified via `describe` before writing SOQL); no token read, stored, or logged; a potentially-large SOQL/SOSL is routed through `runWithLargeArg` (inline when it fits, temp-file spill otherwise, file always removed) and `run()` guards the Windows command-line length with a clear, actionable error; `sf` v2 only, never `sfdx`. Run silently; report only on a discrepancy.

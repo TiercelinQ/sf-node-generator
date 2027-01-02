@@ -58,7 +58,7 @@ Show the accumulated `[Unreleased]` entries above the question so the user decid
 
 ## Step 4 — Apply the release
 
-On confirmation, using the chosen version `NEW` and the session date `<YYYY-MM-DD>`, run `node "${CLAUDE_SKILL_DIR}/../../scripts/bump-release.mjs" <project-root> <major|minor|patch|NEW> --date <YYYY-MM-DD>`: it applies items 1 to 4 below, lists the modified files on stderr and prints the released block on stdout (the release note of step 5). If Node is not available or the script exits 4, apply them by hand:
+On confirmation, using the chosen version `NEW` and the session date `<YYYY-MM-DD>`, run `node "${CLAUDE_SKILL_DIR}/../../scripts/bump-release.mjs" <project-root> <major|minor|patch|NEW> --date <YYYY-MM-DD>`: it applies items 1 to 4 below, lists the modified files on stderr, names any file whose version line it did not find (fix that line by hand), and prints the released block on stdout (the release note of step 5). If Node is not available or the script exits 4, apply them by hand:
 
 1. In `docs/release/CHANGELOG.md`: rename `## [Unreleased]` content into a new block `## [NEW] - <YYYY-MM-DD>` (keep the category order Added/Changed/Fixed/Removed/Security), and insert a fresh empty `## [Unreleased]` above it.
 2. Bump the **canonical** version: `package.json` `"version"` → `NEW`. **That is the only version to write** — `src/config.ts` `APP_VERSION` is imported from `package.json` (`import { version } …`), so it follows automatically; there is nothing else to sync (`@references/rules/config.md`, `@references/rules/versioning.md`).

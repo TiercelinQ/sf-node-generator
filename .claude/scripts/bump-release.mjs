@@ -3,7 +3,7 @@
 //   Without an increment: read-only, prints the inferred increment and the three candidate versions (JSON).
 //   With an increment: freezes [Unreleased] into a dated block, then updates package.json (the only version
 //   to write: APP_VERSION is derived from it) and the README title line.
-// Outputs: stdout = release block (or inference JSON); stderr = modified files.
+// Outputs: stdout = release block (or inference JSON); stderr = modified files, then the files whose version line was not found.
 // Exit codes: 0 ok, 2 changelog missing or version unreadable, 3 nothing to release, 4 invalid argument.
 // Command replaced: /sf-node-release, steps 1 to 4 (choosing the increment stays with the model).
 // Example: node .claude/scripts/bump-release.mjs C:\projects\MyApp minor
@@ -77,12 +77,21 @@ const newLines = [...lines.slice(0, start), "## [Unreleased]", "", ...released.s
 writeFileSync(pathChangelog, newLines.join(eol));
 writeFileSync(pathPackage, pkgText.replace(/("version"\s*:\s*")\d+\.\d+\.\d+(")/, `$1${next}$2`));
 const done = ["docs/release/CHANGELOG.md", "package.json"];
-
-if (existsSync(pathReadme)) {
-  const readme = read(pathReadme);
-  const titled = readme.replace(/^(# .+? \u2014 v)\d+\.\d+\.\d+/m, `$1${next}`);
-  writeFileSync(pathReadme, titled);
-  done.push("README.md");
+const unchanged = [];
+/** Writes the file only when its version line changes; otherwise reports it. */
+function setVersion(path, label, pattern, replacement) {
+  if (!existsSync(path)) return;
+  const before = read(path);
+  const after = before.replace(pattern, replacement);
+  if (after === before) {
+    unchanged.push(label);
+    return;
+  }
+  writeFileSync(path, after);
+  done.push(label);
 }
+
+setVersion(pathReadme, "README.md", /^(# .+? \u2014 v)\d+\.\d+\.\d+/m, `$1${next}`);
 console.error(`Version ${x}.${y}.${z} -> ${next}. Modified files: ${done.join(", ")}`);
+if (unchanged.length > 0) console.error(`No version line changed in: ${unchanged.join(", ")}`);
 console.log(released);

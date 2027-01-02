@@ -69,7 +69,7 @@ export function resolveWithin(baseDir: string, candidate: string): string {
 
 - **No secret ever in a file, in config, in logs, or in a commit.** `sf` owns all Salesforce credentials (OAuth access/refresh tokens) in the **OS keychain**; the tool never reads, writes, or logs a token.
 - The tool persists at most a **non-secret** org alias (`SF_TARGET_ORG` in `.env`, or a config default). An alias is a handle to a keychain entry, not a credential.
-- **`.env` holds non-secret configuration only and is gitignored**; only `.env.example` (placeholder values) is committed (`@references/rules/config.md`).
+- **`.env` holds non-secret configuration only and is gitignored**; only `env.example` (placeholder values) is committed (`@references/rules/config.md`).
 - **Never echo a token / password / session id** to stdout, stderr, or the log file (`@references/rules/logging.md`). The `Result` error `message` (stderr) and `detail` (log) must never carry a secret. If a real secret ever has to be handled, defer to `sf` / the OS keychain — never plain `.env` or `config.ts`.
 - **Generated data exports can contain org / PII data** — the export directory is gitignored (or lives outside the repo); never commit exported records (`@references/rules/config.md`).
 
@@ -88,10 +88,10 @@ export function resolveWithin(baseDir: string, candidate: string): string {
 - **Do not** use external data (`sf --json`, files, args, env) without validating it from `unknown` first — no `any` shortcut.
 - **Do not** read or write a path built from user input without the under-base-dir check — no traversal, no absolute escape.
 - **Do not** put a token / password / secret in `.env`, `config.ts`, a log line, a `Result` message/detail, or a commit — `sf` keychain only; a non-secret alias is the most the tool stores.
-- **Do not** commit `.env` or exported data files — only `.env.example`.
+- **Do not** commit `.env` or exported data files — only `env.example`.
 - **Do not** `eval` / `new Function` / `vm` untrusted input, nor dynamic-`import()` a user-supplied path.
 - **Do not** target `sfdx` (legacy) — `sf` v2 only.
 
 ## Integrity verification
 
-Detailed in `@references/rules/verification.md`. Key points: every process spawn goes through `src/sf/runner.ts` via `cross-spawn` with an args array (no shell, no concatenated command, no spawn in `commands`/`services`/`output`); all external data (`sf --json`, files, args, env) is typed `unknown` then validated by type guards; every path built from user input is resolved and confined under the base directory (`resolveWithin` — no traversal, no absolute escape); no secret in `.env`, config, logs, or commits — `sf` keychain only, at most a non-secret alias stored; `.env` and export directories gitignored (only `.env.example` committed); no `eval` / `new Function` / `vm` / dynamic `import()` on untrusted input. Run silently; report only on a discrepancy.
+Detailed in `@references/rules/verification.md`. Key points: every process spawn goes through `src/sf/runner.ts` via `cross-spawn` with an args array (no shell, no concatenated command, no spawn in `commands`/`services`/`output`); all external data (`sf --json`, files, args, env) is typed `unknown` then validated by type guards; every path built from user input is resolved and confined under the base directory (`resolveWithin` — no traversal, no absolute escape); no secret in `.env`, config, logs, or commits — `sf` keychain only, at most a non-secret alias stored; `.env` and export directories gitignored (only `env.example` committed); no `eval` / `new Function` / `vm` / dynamic `import()` on untrusted input. Run silently; report only on a discrepancy.

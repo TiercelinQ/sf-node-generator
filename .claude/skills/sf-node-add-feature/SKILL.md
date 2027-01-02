@@ -98,7 +98,7 @@ Write `docs/plans/NNN-feature-<slug>.md` (next global number, `@references/rules
 
 - **`sf` helper** (only if a new `sf` call): a typed helper in `src/sf/helpers.ts` on top of the runner, with its DTO in `src/types.ts`: args **array**, user values as **discrete elements**, command + flags **verified against the matching `sf-cli-reference/` section**. `src/sf/runner.ts` stays the **only** spawner.
 - **Service** (`services/<domain>.service.ts`): business logic; returns `Result<T>` or raises a named error (`src/errors.ts`). Never imports `commander`, never calls `process.exit`, never formats output.
-- **Config key** (only if new): `src/config.ts` (`AppConfig` + `DEFAULTS` + `resolveConfig`) **and** the `.env.example`; **non-secret only** (`sf` owns credentials).
+- **Config key** (only if new): `src/config.ts` (`AppConfig` + `DEFAULTS` + `resolveConfig`) **and** the `env.example`; **non-secret only** (`sf` owns credentials).
 - **Prompts** (only if the command gets an assistant): the function of `src/prompts/<group>.prompts.ts`, behind `canPrompt()`.
 - **Command** (`commands/<group>.ts`): a thin adapter: validate flags (bad input → `ValidationError` → exit 2), call **one** service, route the data through `formatOutput(rows, { format, destination })`; map a failed `Result` to stderr + exit code (`error` → 1, `warning` → 0).
 - **`cli.ts`**: register a new command group only if one was added (composition order: runner → helpers → services → command groups).

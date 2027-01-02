@@ -32,7 +32,7 @@ Use the native Claude Code tools (no shell — Windows-compatible):
 
 1. **Sources, in priority**: `docs/specs/*` (especially `04-architect.md` — the contract) for the intended structure, then the real code:
    - List source files via `Glob` `src/**/*` (exclude `node_modules/`, `dist/`).
-   - Read `package.json`, `src/cli.ts` (registered commands + exit-code mapping), `src/commands/` (subcommands, args/flags), `src/services/`, `src/sf/` (coupling mode + helpers), `src/output/` (wired formats), `src/prompts/` (if present: the guided assistant, one question table per command group, and the flow services in `src/services/`), `src/config.ts` + `.env.example` (config keys).
+   - Read `package.json`, `src/cli.ts` (registered commands + exit-code mapping), `src/commands/` (subcommands, args/flags), `src/services/`, `src/sf/` (coupling mode + helpers), `src/output/` (wired formats), `src/prompts/` (if present: the guided assistant, one question table per command group, and the flow services in `src/services/`), `src/config.ts` + `env.example` (config keys).
    - Detect the coupling mode: `sfdx-project` if `src/sf/project.ts` + a root `sfdx-project.json`, else `standalone`.
    - Detect `test/` via `Glob` `test/**/*.test.*`.
    - When specs and code disagree, the code is what shipped — describe the code and note the divergence.
@@ -63,7 +63,7 @@ Use the native Claude Code tools (no shell — Windows-compatible):
 
 ## Configuration
 
-[Config keys resolved through the cascade defaults < .env < CLI flags: the .env variables (.env.example) and the CLI flags that override them. Non-secret only — secrets stay in the sf OS keychain.]
+[Config keys resolved through the cascade defaults < .env < CLI flags: the .env variables (env.example) and the CLI flags that override them. Non-secret only — secrets stay in the sf OS keychain.]
 
 ## Salesforce prerequisite
 

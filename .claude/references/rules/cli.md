@@ -4,7 +4,7 @@
 
 ## The program — `src/cli.ts`
 
-`cli.ts` is the **only** composition root. It builds one `commander` `program`, registers each command group, installs the global error handlers, and owns the exit-code mapping. It is the **only** place `process.exit` is called.
+`cli.ts` is the **only** composition root. It builds one `commander` `program`, registers each command group, installs the global error handlers, and owns the exit-code mapping. It is the **only** place `process.exit` is called, and only in the two global handlers, where the state of the process is unknown: everywhere else, `process.exitCode` is set and the process ends by itself, once its pending writes are done.
 
 - Parser default: **`commander`**. `node:util parseArgs` is the fallback only for a 1-2 script project (Phase 1) — no third-party parser otherwise.
 - `program.name(...)`, `.description(...)`, `.version(...)` set the identity; `--help` and `--version` are **auto-provided** by commander (do not hand-roll them).
@@ -52,10 +52,11 @@ registerDataCommands(program, { dataService: new DataService(sf), exportDir: con
 try {
   await program.parseAsync(process.argv);
 } catch (err) {
-  if (err instanceof CommanderError && err.exitCode === 0) process.exit(0); // --help / --version
-  log.error({ err }, "command failed");
-  process.stderr.write(`${err instanceof Error ? err.message : String(err)}\n`);
-  process.exit(toExitCode(err));
+  if (!(err instanceof CommanderError && err.exitCode === 0)) { // exitCode 0: --help / --version, not a failure
+    log.error({ err }, "command failed");
+    process.stderr.write(`${err instanceof Error ? err.message : String(err)}\n`);
+    process.exitCode = toExitCode(err); // not process.exit(): it can cut a pending write (standards/node-process.md, PROC-07)
+  }
 }
 ```
 
@@ -143,8 +144,8 @@ Three codes, mapped at the boundary — never scattered as magic numbers across 
 | `2`  | Usage / validation error   | `ValidationError` (bad flags/input) or a commander usage error (unknown option, missing argument) |
 
 - **A *thrown* failure** (a `ValidationError`, a commander usage error, an unexpected error) is mapped by the single `toExitCode` helper in the `cli.ts` catch. Named-error → exit code is the one mapping point.
-- **A returned `Result` failure** is handled by the command: `kind: "error"` → `process.exitCode = 1`; `kind: "warning"` → exit stays `0`. The command sets the code; it never calls `process.exit` (only `cli.ts` does, in the boundary and the global handlers).
-- Set `process.exitCode` rather than `process.exit(n)` inside a command so stdout/stderr flush before the process ends.
+- **A returned `Result` failure** is handled by the command: `kind: "error"` → `process.exitCode = 1`; `kind: "warning"` → exit stays `0`. The command sets the code; it never calls `process.exit` (only the global handlers of `cli.ts` do).
+- Set `process.exitCode` rather than `process.exit(n)`, in a command and in the boundary, so stdout/stderr flush before the process ends.
 
 ## stdout = data · stderr = logs + messages
 
@@ -246,7 +247,7 @@ A flow is **one command** that calls **one flow service** (`src/services/<flow>.
 ## Anti-patterns — what NOT to do
 
 - **Do not** put business logic or an `sf`/`cross-spawn` call in a command — parse, delegate to a service, format (`@references/rules/architecture.md`).
-- **Do not** call `process.exit` outside `cli.ts` — a command sets `process.exitCode`; the boundary and the global handlers call `process.exit`.
+- **Do not** call `process.exit` outside the global handlers of `cli.ts` — a command and the boundary set `process.exitCode`.
 - **Do not** hardcode an exit code as a magic number in a command — the thrown-error mapping is the single `toExitCode` helper; the `Result` mapping is the fixed `warning → 0 / error → 1` rule.
 - **Do not** write data to stderr or a log/human message to stdout — stdout is data only, stderr is logs + messages.
 - **Do not** `console.log` a dataset — route it through an `output/` formatter (`@references/rules/output.md`).
@@ -259,4 +260,4 @@ A flow is **one command** that calls **one flow service** (`src/services/<flow>.
 
 ## Integrity verification
 
-Detailed in `@references/rules/verification.md`. Key points: `cli.ts` is the only composition root and the only place `process.exit` is called (commands set `process.exitCode`); exit codes mapped at the boundary only — `toExitCode` for thrown errors, the fixed `warning → 0 / error → 1` rule for `Result` failures, never a scattered magic number; `stdout` carries data only and `stderr` carries logs + human messages, zero `console.log`; commands stay thin adapters (validate flags → one service → `output/` formatter), no business logic and no direct `sf` call; `--help`/`--version` auto-provided by commander, never re-implemented; with `Flags + guided assistant`: prompts only in `src/prompts/`, behind the single `canPrompt()` guard (`stdin` and `stderr` TTY, no `CI`), written to `stderr`, every question has an equivalent flag, typed answers validated like flags, no argument outside a terminal is a usage error (exit `2`), a flow is one command calling one flow service. Run silently; report only on a discrepancy.
+Detailed in `@references/rules/verification.md`. Key points: `cli.ts` is the only composition root and the only place `process.exit` is called, in the global handlers only (commands and the boundary set `process.exitCode`); exit codes mapped at the boundary only — `toExitCode` for thrown errors, the fixed `warning → 0 / error → 1` rule for `Result` failures, never a scattered magic number; `stdout` carries data only and `stderr` carries logs + human messages, zero `console.log`; commands stay thin adapters (validate flags → one service → `output/` formatter), no business logic and no direct `sf` call; `--help`/`--version` auto-provided by commander, never re-implemented; with `Flags + guided assistant`: prompts only in `src/prompts/`, behind the single `canPrompt()` guard (`stdin` and `stderr` TTY, no `CI`), written to `stderr`, every question has an equivalent flag, typed answers validated like flags, no argument outside a terminal is a usage error (exit `2`), a flow is one command calling one flow service. Run silently; report only on a discrepancy.

@@ -94,12 +94,12 @@ process.on("uncaughtException", (err) => { log.error({ err }, "uncaughtException
 process.on("unhandledRejection", (reason) => { log.error({ err: reason }, "unhandledRejection"); process.exit(1); });
 ```
 
-A thrown named error that reaches the top-level `catch` is logged, its `message` written to stderr, and the process exits via `toExitCode(err)` (`@references/rules/cli.md`).
+A thrown named error that reaches the top-level `catch` is logged, its `message` written to stderr, and `process.exitCode` is set to `toExitCode(err)` (`@references/rules/cli.md`).
 
 ## Rules
 
 - **Never throw a raw exception to the user.** Library layers return `Result` or raise a **named** error; the command maps it to a stderr message; the boundary maps any escaped throw to an exit code. A stack trace never reaches stdout.
-- **`process.exit` only in `cli.ts`** (the boundary + the global handlers). A command sets `process.exitCode`; a service/`sf`/`output` module does neither.
+- **`process.exit` only in the global handlers of `cli.ts`.** A command and the boundary set `process.exitCode`; a service/`sf`/`output` module does neither.
 - **Every non-re-throwing `catch` logs via `log.error`** (or `log.warn`) so the detail lands in the log file — never swallow an error silently (`catch { /* nothing */ }`).
 - Build the user-facing wording at the command/boundary, not in the model — a service raises a typed error / returns `Result`; the command decides the message shown.
 - The `message` is a concise summary for stderr; the `detail` (and any stack) goes to the `pino` log — do not dump a stack trace to the user (`@references/rules/logging.md`).
@@ -110,7 +110,7 @@ A thrown named error that reaches the top-level `catch` is logged, its `message`
 ## Anti-patterns — what NOT to do
 
 - **Do not** throw a raw exception out of a service/`sf` module for a known failure — return `{ ok: false, error: {...} }` or raise a named error.
-- **Do not** call `process.exit` outside `cli.ts` — a command sets `process.exitCode`.
+- **Do not** call `process.exit` outside the global handlers of `cli.ts` — a command and the boundary set `process.exitCode`.
 - **Do not** write an error message to stdout — the human summary goes to stderr, the detail to the `pino` log; stdout is data only (`@references/rules/cli.md`).
 - **Do not** build the user-facing message inside a service — the service raises a typed error / returns `Result`; the command owns the wording.
 - **Do not** swallow a `catch` that does not re-throw without a `log.error(...)`.

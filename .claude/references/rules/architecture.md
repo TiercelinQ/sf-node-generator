@@ -73,7 +73,7 @@ config.ts · logger.ts · progress.ts · types.ts · errors.ts    ◀── impo
 ├── tsconfig.json           # strict, moduleResolution "bundler"
 ├── tsup.config.ts          # bundle src/cli.ts → dist/cli.js (shebang)
 ├── eslint.config.mjs · .prettierrc
-├── .env.example  .gitignore
+├── env.example  .gitignore
 ├── README.md · CLAUDE.md · .claude/settings.json
 ├── docs/
 │   ├── release/CHANGELOG.md # canonical changelog - @references/rules/versioning.md

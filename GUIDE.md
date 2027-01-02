@@ -242,7 +242,7 @@ Prérequis : la mémoire auto doit être activée (`/config → Memory → Enabl
 ```
 mon-outil/
 ├── package.json · tsconfig.json · tsup.config.ts · eslint.config.mjs · .prettierrc
-├── .env.example · .gitignore · README.md
+├── env.example · .gitignore · README.md
 ├── CLAUDE.md                      # Identité de l'outil (origine, contexte, écarts) - généré en fin de Phase 5
 ├── .claude/settings.json          # Garde-fous + hook Stop (outil auto-contrôlé)
 ├── docs/specs/                    # Specs de génération (langue utilisateur)

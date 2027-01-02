@@ -125,10 +125,10 @@ const config = resolveConfig(toCliFlags(program.opts())); // resolve once; threa
 
 - `process.loadEnvFile()` is used (rather than only the `node --env-file` flag) so the packaged `bin` (shebang, no node flags) and `tsx` dev both load `.env` with no launch ceremony. Equivalent alternative for a direct node run: `node --env-file=.env dist/cli.js`.
 - A key already set in the **real environment** takes precedence over `.env` (Node's `--env-file` semantics) — `fromEnv()` reads whatever ends up in `process.env`.
-- **`.env.example` is committed; `.env` is gitignored** (`@references/rules/security.md`).
+- **`env.example` is committed; `.env` is gitignored** (`@references/rules/security.md`). No leading dot in its name: the delivered `.claude/settings.json` forbids reading and writing `.env.*`, so a file named with the dot could be neither created by the plan nor kept up to date.
 
 ```bash
-# .env.example — committed. Copy to .env (gitignored). NON-SECRET values only.
+# env.example — committed. Copy to .env (gitignored). NON-SECRET values only.
 # NEVER put a Salesforce token/password/session id here — `sf` owns credentials in the OS keychain (@references/rules/security.md).
 SF_TARGET_ORG=my-org-alias
 EXPORT_DIR=exports
@@ -315,7 +315,7 @@ Versioning notes:
 - **Do not** add a spinner/progress dependency (`ora`, `nanospinner`, `cli-progress`) — the progress reporter is hand-rolled, zero-dependency (`@references/rules/progress.md`), same rationale as the `table` formatter.
 - **Do not** read `process.env` scattered across the code — the env layer is read **once** in `resolveConfig()`; modules receive the resolved `AppConfig`.
 - **Do not** put a token/password/secret in `.env` or `config.ts` — non-secret only; `sf` owns credentials, the tool stores at most a non-secret alias (`@references/rules/security.md`).
-- **Do not** commit `.env` — only `.env.example` (placeholder values).
+- **Do not** commit `.env` — only `env.example` (placeholder values).
 - **Do not** let a later cascade layer's `undefined` clobber an earlier value — `prune` before merge.
 - **Do not** trust an env value raw — validate it (`toLevel`, `toPositiveInt`); an invalid value falls back to the lower layer.
 - **Do not** add a `.js` extension to a relative import — `moduleResolution: "bundler"` + tsup use extensionless imports.
@@ -324,4 +324,4 @@ Versioning notes:
 
 ## Integrity verification
 
-Detailed in `@references/rules/verification.md`. Key points: a single `resolveConfig()` cascade `DEFAULTS < .env/env < flags`, resolved once in `cli.ts` and threaded down (no scattered `process.env` reads); env values parsed and validated (`toLevel`, `toPositiveInt`), `prune` applied so a later layer's `undefined` never clobbers an earlier value; `.env` non-secret only, loaded natively (no `dotenv`), gitignored with `.env.example` committed; `APP_VERSION` imported from `package.json` (never hand-written); relative imports extensionless (`moduleResolution: "bundler"`); dependency pins re-confirmed at generation within the documented peer ranges. Run silently; report only on a discrepancy.
+Detailed in `@references/rules/verification.md`. Key points: a single `resolveConfig()` cascade `DEFAULTS < .env/env < flags`, resolved once in `cli.ts` and threaded down (no scattered `process.env` reads); env values parsed and validated (`toLevel`, `toPositiveInt`), `prune` applied so a later layer's `undefined` never clobbers an earlier value; `.env` non-secret only, loaded natively (no `dotenv`), gitignored with `env.example` committed; `APP_VERSION` imported from `package.json` (never hand-written); relative imports extensionless (`moduleResolution: "bundler"`); dependency pins re-confirmed at generation within the documented peer ranges. Run silently; report only on a discrepancy.

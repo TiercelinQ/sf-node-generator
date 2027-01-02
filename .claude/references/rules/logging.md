@@ -122,7 +122,7 @@ log.info({ tool: APP_NAME }, "Starting");
 ```
 
 - The global `uncaughtException` / `unhandledRejection` handlers log via pino, then **exit 1** — the tool never crashes silently or leaks a stack to stdout (`@references/rules/errors.md`, `@references/rules/cli.md`). With the file sink in `sync: true` mode, the fatal line is persisted before the process ends.
-- `process.exit` lives **only** in `cli.ts` (the boundary + the global handlers), never in a service/`sf`/`output`/command module (`@references/rules/cli.md`).
+- `process.exit` lives **only** in the global handlers of `cli.ts`, never in a service/`sf`/`output`/command module (`@references/rules/cli.md`).
 
 ---
 

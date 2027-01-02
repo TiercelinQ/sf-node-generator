@@ -106,7 +106,7 @@ Then in Claude Code:
 ```
 mytool/
 ├── package.json · tsconfig.json · tsup.config.ts · eslint.config.mjs · .prettierrc
-├── .env.example · .gitignore · README.md
+├── env.example · .gitignore · README.md
 ├── CLAUDE.md                      # Tool identity (origin, business context, deviations)
 ├── .claude/settings.json          # Guardrails + Stop verification hook (self-enforced tool)
 ├── docs/specs/                    # Generation specs (user's language): 01-scoping ... 05-solution-design

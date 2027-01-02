@@ -4,6 +4,38 @@ All notable changes to this generator are documented in this file.
 The format is based on Keep a Changelog, and this project adheres to Semantic Versioning.
 (This is the changelog of the **generator** itself, distinct from the `docs/release/CHANGELOG.md` of each generated tool.)
 
+## [3.0.0] - 2027-01-02
+### Added
+- `.claude/references/rules/plan.md`: single source of every plan of a generated tool. Plans live in `docs/plans/` as `NNN-<type>-<slug>.md` (`create`, `feature`, `fix`, `refactor`; `000` reserved for the creation plan), each sub-task a self-sufficient work order, with ticking, stop conditions and resume. Its "Signature check" lists the signatures the tooling would refuse.
+- `.claude/agents/sf-node-executor.md`: Sonnet sub-agent that executes one parent task of a validated plan to the letter and stops on a missing decision. `.claude/agents/sf-node-design-reviewer.md`: read-only Sonnet agent called once before a plan is validated (Phase 4, `sf-node-add-feature`, `sf-node-fix-issue`, `sf-node-refactor-code`).
+- `sf-node-p4-architect` writes `docs/specs/05-solution-design.md` (app-wide design and one entry per feature) and the creation plan, with two blocking validations: contract and solution design, then plan.
+- `.claude/scripts/`: `read-section.mjs` (only the requested sections of a Markdown file), `outline.mjs` (public outline of the code, without bodies), `check-contract.mjs` (files of the contract present, sections of the specs) and `write-delivery-files.mjs` (delivered `.claude/` files, from `.claude/templates/delivery/`).
+- `.claude/standards/`: catalog of official standards, `INDEX.md` plus `typescript.md` (13 entries), `node-process.md` (16) and `node-io.md` (16). Each entry quotes its official source page and a check date; the rules win. Plan sub-tasks may cite an entry in `Apply`. Salesforce CLI stays covered by `sf-cli-reference/` only.
+
+### Changed
+- **BREAKING:** batches and calibration are removed (`## CALIBRATION`, the batch tables of `rules/architecture.md`, the tests batch, `Batch N/[total]`). The creation plan runs T1 foundations (`package.json`, tsconfig, tsup, ESLint, `npm install`), T2 core, then option tasks and one task per feature end to end, each with its tests.
+- **BREAKING:** the rules move from `.claude/rules/` to `.claude/references/rules/`. Claude Code loads `.claude/rules/` at session start; they are now read on demand.
+- `sf-node-p5-development` runs the creation plan through the executor, one call per parent task, without pause. Session S0 is living: created at the start of Phase 5, rewritten at each new element and each stop, frozen at delivery.
+- `sf-node-add-feature` (now on Opus) designs only, then the executor writes the code; `sf-node-fix-issue` and `sf-node-refactor-code` write a plan and delegate. `sf-node-load-project`, `sf-node-show-state`, `sf-node-save-session` and `sf-node-app` read `docs/plans/`.
+- `verification.md` classifies the commands as quick (typecheck and lint) or full, with their cadence inside a plan.
+- The existing scripts are called by the commands they replace (`sf-node-run-tests`, `sf-node-release`, `sf-node-p5-development`, `sf-node-add-feature`, `sf-node-fix-issue`), with the manual procedure as a fallback when Node is absent.
+- Phases 1 to 5: an existing spec is never overwritten without a confirmation, a missing spec stops the phase, and the questions are grouped with the recommended option first.
+- Skills and agents run on `claude-opus-5-6` and `claude-sonnet-5-6`. Each Sonnet skill gets a "Questions and replies" section (ask only what the skill calls for, choose a sensible option for the rest and say so; short confirmations are a default, not a limit), and `sf-node-load-project`, `sf-node-generate-readme` and the two agents may write full sentences where one line is not enough. `sf-node-p1-scoping` moves to Sonnet, `sf-node-trace-feature` to Opus.
+- **BREAKING:** the delivered environment template is named `env.example` instead of `.env.example`, which a `.env.*` deny rule blocks.
+- `cli.ts` sets `process.exitCode` and ends by itself after an error, so that a message written to `stderr` is not cut; `process.exit()` stays in the two global handlers only. Exit codes are unchanged.
+
+### Fixed
+- `sf` runner (`references/rules/sf-cli.md`): a value that contains a line break or a null character is refused, and the SOQL helpers replace line breaks with spaces. `cmd.exe` stopped at the line break and the rest of the command, `--json` included, was lost.
+- `sf` runner: each output stream is decoded as one UTF-8 stream: an accented character cut between two chunks of a long answer is no longer damaged. `sf` is found in a PATH entry written between quotes.
+- `tests.md`: the model tests of the runner and of the helpers pass when they are run as written.
+- `bump-release.mjs` lists (and writes) a file only when its version line really changed, and names the files where no version line was found.
+- `GUIDE.md`: the model table matches the skills.
+
+### Security
+- `sf` runner: on Windows, `sf` is resolved to an absolute path found in PATH only, and the child process gets `NoDefaultCurrentDirectoryInExePath=1` and a PATH without empty or relative entries. A `sf.cmd` or `node.cmd` planted in the current directory is no longer run.
+
+Not run: a tool generated end to end with this version.
+
 ## [2.0.3] - 2026-12-28
 ### Changed
 - Delivered `.claude/settings.json` (`sf-node-p5-development`): `Bash(npm:*)`, `Bash(npx:*)` and `Bash(node:*)` are replaced by the checks the maintenance skills run: `npm run lint`, `npm run typecheck`, `npm run build` and `npm test`, plus `node dist/cli.js --help` and `node dist/cli.js --version`. In a delivered tool, `npm install`, `npm run dev`, any other `node dist/cli.js` command (it can reach a real org) and every direct `npx` command now ask for confirmation.

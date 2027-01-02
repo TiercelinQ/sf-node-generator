@@ -1,7 +1,7 @@
 # SF error reference — Apex, DML, limits, compilation (interpretation)
 
 > Binding reference for **interpreting Salesforce errors surfaced by `sf`** — an `sf apex run` failure, a DML `StatusCode`, a `LimitException`, or a compile error returned by a deploy/save. Part of the `sf-cli-reference/` catalog: **loaded on demand, by section, never whole**.
-> Use it to turn a raw Salesforce error name/code into a clear `Result` `message`; keep the raw code in `detail` for the log (`@rules/errors.md`). Route here from `@rules/sf-cli.md` whenever an `sf` result carries an Apex/DML/limit/compile error.
+> Use it to turn a raw Salesforce error name/code into a clear `Result` `message`; keep the raw code in `detail` for the log (`@references/rules/errors.md`). Route here from `@references/rules/sf-cli.md` whenever an `sf` result carries an Apex/DML/limit/compile error.
 > This file is a **reference table**, not a command-syntax file — the `Globals:` convention of the command sections (INDEX §Reading convention) does not apply here. For the Apex *commands* (run anonymous Apex, run tests, logs) see `apex.md`.
 > Source: Apex Reference Guide (Summer '26, API 67.0) + SOAP/REST API Developer Guide. Updated: 2026-07-01.
 

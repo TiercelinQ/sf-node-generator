@@ -1,13 +1,13 @@
 # SFDX project coupling mode — sf-node CLI tool
 
-> Conditional — only when the Phase 1 coupling mode = **`sfdx-project`** (vs `standalone`). In this mode the tool runs inside, or points at, an SFDX project folder: it reads `sfdx-project.json`, respects `.forceignore`, and adds project-scoped `sf project ...` commands on top of the same `SfRunner` (`@rules/sf-cli.md`). When the mode is `standalone`, none of this applies — no project detection, no `deploy` / `retrieve` command group.
+> Conditional — only when the Phase 1 coupling mode = **`sfdx-project`** (vs `standalone`). In this mode the tool runs inside, or points at, an SFDX project folder: it reads `sfdx-project.json`, respects `.forceignore`, and adds project-scoped `sf project ...` commands on top of the same `SfRunner` (`@references/rules/sf-cli.md`). When the mode is `standalone`, none of this applies — no project detection, no `deploy` / `retrieve` command group.
 
 The mode is a **fixed property of the tool**, decided in Phase 1 and locked in the Phase 4 contract. It is not a runtime toggle.
 
 ## When it applies
 
 - The tool's Phase 1 coupling mode is `sfdx-project`.
-- The tool operates on a local SFDX source tree (deploy, retrieve, preview, convert, generate a manifest) targeting an org resolved via `sf` (the org helpers of `@rules/sf-cli.md` still apply).
+- The tool operates on a local SFDX source tree (deploy, retrieve, preview, convert, generate a manifest) targeting an org resolved via `sf` (the org helpers of `@references/rules/sf-cli.md` still apply).
 - The project root is **resolved once at startup** by the composition root (`src/cli.ts`); a missing project is a fatal startup error, not a per-command surprise.
 
 ## Project detection — `src/sf/project.ts`
@@ -67,7 +67,7 @@ export interface SfdxProject {
 ```
 
 - The **default package directory** is `packageDirectories.find((d) => d.default)?.path` — never hardcode a path like `force-app`; read it from the parsed project.
-- A missing / invalid file returns a `Result` error. When the tool **requires** a project at startup (this mode), the composition root treats that failure as fatal by raising the named `ProjectNotFoundError` (`src/errors.ts`, `@rules/errors.md`), which the CLI boundary maps to `stderr` + a non-zero exit code (`@rules/cli.md`).
+- A missing / invalid file returns a `Result` error. When the tool **requires** a project at startup (this mode), the composition root treats that failure as fatal by raising the named `ProjectNotFoundError` (`src/errors.ts`, `@references/rules/errors.md`), which the CLI boundary maps to `stderr` + a non-zero exit code (`@references/rules/cli.md`).
 
 ## Respecting `.forceignore`
 
@@ -111,7 +111,7 @@ export class SfProjectCommands {
 ```
 
 - `DeployResult` in `src/types.ts` is modeled defensively — only the fields the tool surfaces (`status?`, `success?`, `numberComponentsDeployed?`, `details?`), all optional.
-- In this mode a starter **`deploy` / `retrieve` command group** is scaffolded (`src/commands/deploy.ts`, `src/commands/retrieve.ts`) following the same `commands` → `services` → `sf` layering as the org group (`@rules/sf-cli.md`, `@rules/architecture.md`). Deploy/retrieve results are routed through the `output/` formatters (`@rules/output.md`).
+- In this mode a starter **`deploy` / `retrieve` command group** is scaffolded (`src/commands/deploy.ts`, `src/commands/retrieve.ts`) following the same `commands` → `services` → `sf` layering as the org group (`@references/rules/sf-cli.md`, `@references/rules/architecture.md`). Deploy/retrieve results are routed through the `output/` formatters (`@references/rules/output.md`).
 
 ## Mode guard
 
@@ -137,9 +137,9 @@ if (COUPLING_MODE !== "sfdx-project") {
 - **Do not** ignore `.forceignore` or reimplement its matching — deploy/retrieve through `sf`, which already honors it; inspect with `sf project list ignored`.
 - **Do not** assume an SFDX project in `standalone` mode — no detection, no project-scoped command.
 - **Do not** parse `sfdx-project.json` into a typed value without validating it first — `JSON.parse` yields `unknown`, then a type guard.
-- **Do not** spawn `sf project ...` outside `src/sf/` — project-scoped helpers use the same `SfRunner` as everything else (`@rules/sf-cli.md`).
+- **Do not** spawn `sf project ...` outside `src/sf/` — project-scoped helpers use the same `SfRunner` as everything else (`@references/rules/sf-cli.md`).
 - **Do not** re-detect the project on every command — resolve the root once at startup and reuse it.
 
 ## Integrity verification
 
-Detailed in `@rules/verification.md`. Key points (if the coupling mode is `sfdx-project`): the project is resolved **once at startup** via `detectSfdxProject` (JSON parsed as `unknown` then validated), absence mapped to a fatal `ProjectNotFoundError`; package directories read from `packageDirectories` honoring the `default` entry (never a hardcoded `force-app`); `.forceignore` honored by delegating to `sf` (inspect with `sf project list ignored`, no hand-rolled matcher); project-scoped commands spawn through the same `SfRunner` only; the mode guard blocks project-scoped paths under `standalone`. Run silently; report only on a discrepancy.
+Detailed in `@references/rules/verification.md`. Key points (if the coupling mode is `sfdx-project`): the project is resolved **once at startup** via `detectSfdxProject` (JSON parsed as `unknown` then validated), absence mapped to a fatal `ProjectNotFoundError`; package directories read from `packageDirectories` honoring the `default` entry (never a hardcoded `force-app`); `.forceignore` honored by delegating to `sf` (inspect with `sf project list ignored`, no hand-rolled matcher); project-scoped commands spawn through the same `SfRunner` only; the mode guard blocks project-scoped paths under `standalone`. Run silently; report only on a discrepancy.

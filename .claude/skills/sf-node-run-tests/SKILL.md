@@ -25,7 +25,7 @@ A short report in the user's language stating what passed, with command output a
 
 ## Steps
 
-1. **Apply `@rules/verification.md §A`** in order:
+1. **Apply `@references/rules/verification.md §A`** in order. Run it with `node "${CLAUDE_SKILL_DIR}/../../scripts/run-verification.mjs" <project-root>`: it runs the commands below, stops at the first failure and prints a command / status / duration table, then the first error lines of the failing command (exit 0 all green, 1 a command failed). If Node is not available or the script exits 4, run the commands by hand:
 
    ```
    npm install                  # dependencies resolve
@@ -38,22 +38,22 @@ A short report in the user's language stating what passed, with command output a
    ```
 
    - **Smoke scope**: `--help` / `--version` exercise the CLI wiring (commander parse, composition root, exit-0 path) **without an org**. The **full** smoke of real `sf` operations (a live `sf data query`, a `sf project deploy`) needs an **authenticated org** reachable through `sf` — that is **out of automatic scope**. State it; never fake it.
-   - The static read-through (`@rules/verification.md §B`) confirms every `sf` call goes through `src/sf/runner.ts` via `cross-spawn` (args array, no spawn from a `services`/`commands` module), stdout carries data only, exit codes map at the boundary (`error` → 1 / `warning` → 0 / `ValidationError` → 2), no secret is logged. Tests never spawn the real `sf` — the runner is mocked (`@rules/tests.md`).
+   - The static read-through (`@references/rules/verification.md §B`) confirms every `sf` call goes through `src/sf/runner.ts` via `cross-spawn` (args array, no spawn from a `services`/`commands` module), stdout carries data only, exit codes map at the boundary (`error` → 1 / `warning` → 0 / `ValidationError` → 2), no secret is logged. Tests never spawn the real `sf` — the runner is mocked (`@references/rules/tests.md`).
 
 2. **Capture output**. A non-zero exit or any reported error is a failure — quote the relevant lines as proof.
 
-3. **Report** (in the user's language, per `@rules/verification.md §C`):
+3. **Report** (in the user's language, per `@references/rules/verification.md §C`):
    - All clean → **one short confirmation line** (no full checklist recap), with the proof commands.
    - Any discrepancy → name the command / failing check + the `file:line`, and hand off to `/sf-node-fix-issue` for the root cause (do not patch here unless the user asks).
    - The org-dependent `sf` smoke that could not run → state it plainly and list the exact commands the user must run against an authenticated org.
 
-4. If the **Node/npm environment is not available**: say so plainly, do the static read-through (`@rules/verification.md §B`), and list the exact commands the user must run themselves. **Never claim a clean typecheck / build you could not execute.**
+4. If the **Node/npm environment is not available**: say so plainly, do the static read-through (`@references/rules/verification.md §B`), and list the exact commands the user must run themselves. **Never claim a clean typecheck / build you could not execute.**
 
 ## Test creation policy
 
-- Tests are opt-in at Phase 1. If enabled, the suite (`vitest`) was delivered in its dedicated batch — run it (`npm test`, exit 0).
+- Tests are opt-in at Phase 1. If enabled, the suite (`vitest`) was delivered by the tests sub-task of each task of the creation plan - run it (`npm test`, exit 0).
 - **Do not create a test suite if the project has none.** The default verification is typecheck + lint + build + smoke.
-- If the user **explicitly asks** to add tests later: follow `@rules/tests.md` (`vitest`, `node` environment, mock `cross-spawn` and the fs read, layer coverage, French test names). Confirm scope, then add `vitest` (dev) + the `"test": "vitest run"` script (+ an optional `vitest.config.ts`).
+- If the user **explicitly asks** to add tests later: follow `@references/rules/tests.md` (`vitest`, `node` environment, mock `cross-spawn` and the fs read, layer coverage, French test names). Confirm scope, then add `vitest` (dev) + the `"test": "vitest run"` script (+ an optional `vitest.config.ts`).
 
 ## Anti-patterns — what NOT to do
 
@@ -62,9 +62,9 @@ A short report in the user's language stating what passed, with command output a
 - **Do not** scaffold tests or add a test runner the user did not ask for.
 - **Do not** lower a check (skip typecheck, disable a lint rule, drop the smoke) to make the report pass.
 - **Do not** claim the org-dependent `sf` smoke passed — it is out of automatic scope; list it for the user.
-- **Do not** rewrite the README — this skill is read-only; at most flag it stale for a write skill (`@rules/readme.md`).
+- **Do not** rewrite the README — this skill is read-only; at most flag it stale for a write skill (`@references/rules/readme.md`).
 
 ## When the user asks something adjacent
 
 - **"Make the build pass"** → if it fails, the root cause is in code/config; classify with `/sf-node-fix-issue`. Do not disable checks to force green.
-- **"Add coverage"** → that is explicit test creation; confirm scope + runner, then write tests per `@rules/tests.md`.
+- **"Add coverage"** → that is explicit test creation; confirm scope + runner, then write tests per `@references/rules/tests.md`.

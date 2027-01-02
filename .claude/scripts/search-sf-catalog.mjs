@@ -4,7 +4,8 @@
 // Outputs: stdout = file:line, entry excerpt, status of each requested flag; or "absent" with
 //   nearby commands (same first word).
 // Exit codes: 0 command and flags found, 1 command or flag absent, 4 invalid argument.
-// Command replaced: manual catalog reading by /sf-node-add-feature and /sf-node-p4-architect (sf-cli.md rule).
+// Command replaced: manual catalog reading by /sf-node-add-feature, /sf-node-fix-issue and
+//   /sf-node-p4-architect (sf-cli.md rule).
 // Example: node .claude/scripts/search-sf-catalog.mjs "data query" --flags target-org,query
 
 import { readdirSync, readFileSync } from "node:fs";

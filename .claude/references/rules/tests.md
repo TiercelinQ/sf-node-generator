@@ -31,8 +31,8 @@ If disabled:
 | `src/*` pure (`types.ts` guards, `config.ts` `resolveConfig`) | Logic | the precedence cascade (`defaults < .env < flags`); the validators / type guards |
 | `src/output/*` | Formatters | the `csv` / `json` / `table` shape from sample rows; for `xlsx`, write to a temp file then re-read it with `exceljs` and assert the header row, a data cell, and a set column width (native table + autofit) |
 | `src/progress.ts` | Reporter (disabled path) | tests are **not a TTY**, so `configureProgress` is never enabled: `step().succeed()` / `bar().done()` map to a `log` line and **write nothing to `stdout`** — spy on `log`/`process.stdout.write` and assert no progress content reaches `stdout`. Do **not** assert on animation frames |
-| `src/sf/runner.ts` | Parsing + length handling | **mock `cross-spawn`**: the args array passed ends with `--json`; envelope `status !== 0` → `Result` error (`kind: "error"`); `ENOENT` → `Result` error with a clear "sf not found" message; unparseable output → `Result` error. With a small injected `cmdLineBudget`: an over-budget `run()` returns a clear "command line too long" error **without spawning**, and `runWithLargeArg` **spills** the value to a temp `--file` (mock `node:fs/promises`) instead of inline `--query` |
-| `src/sf/helpers.ts` | Envelope mapping | inject a **fake `SfRunner`**: the args array a helper builds (user values discrete); the `sf` envelope mapped to the DTO (e.g. `nonScratchOrgs` + `scratchOrgs` merged into `OrgInfo[]`) |
+| `src/sf/runner.ts` | Parsing + length handling | **mock `cross-spawn`**: the args array passed ends with `--json`; envelope `status !== 0` → `Result` error (`kind: "error"`); `ENOENT` → `Result` error with a clear "sf not found" message; unparseable output → `Result` error; an argument with a line break → `Result` error **without spawning**. With a small injected `cmdLineBudget`: an over-budget `run()` returns a clear "command line too long" error **without spawning**, and `runWithLargeArg` **spills** the value to a temp `--file` (mock `node:fs/promises`) instead of inline `--query` |
+| `src/sf/helpers.ts` | Envelope mapping | inject a **fake `SfRunner`**: the args array a helper builds (user values discrete, line breaks of a SOQL replaced by spaces); the `sf` envelope mapped to the DTO (e.g. `nonScratchOrgs` + `scratchOrgs` merged into `OrgInfo[]`) |
 | `src/sf/project.ts` | sfdx-project | **mock the fs read** of `sfdx-project.json`: valid → parsed; missing / invalid → `Result` error |
 | `src/services/*` | Business logic | inject a **fake `SfHelpers`**; assert the business rule + `Result` flow (empty → `warning`, a helper failure propagated unmasked) |
 | `src/commands/*` | Wiring | invalid flags rejected (the exit-2 usage path); success maps to the right formatter; the service is mocked |
@@ -124,6 +124,13 @@ describe("sf/runner", () => {
     expect((await p).ok).toBe(false);
   });
 
+  it("refuse un retour à la ligne sans lancer sf", async () => {
+    const res = await new SfRunner(() => "/opt/sf").run(["data", "query", "--query", "SELECT Id\nFROM Account"]);
+    expect(res.ok).toBe(false);
+    if (!res.ok) expect(res.error.message).toMatch(/retour à la ligne|line break/i);
+    expect(spawn).not.toHaveBeenCalled();   // cmd.exe would drop the end of the command, --json included
+  });
+
   it("garde une commande trop longue sans lancer sf", async () => {
     // small injected budget forces the guard; the platform default (win32 6000 / else 100000) is not needed for the test
     const res = await new SfRunner(() => "/opt/sf", 50).run(["data", "query", "--query", "SELECT " + "Id,".repeat(50)]);
@@ -159,12 +166,13 @@ Inject a **fake `SfRunner`** — assert the args array a helper builds and how i
 
 ```ts
 import { describe, it, expect } from "vitest";
-import type { SfRunner } from "../../src/sf/runner";
+import type { LargeArg, SfRunner } from "../../src/sf/runner";
 import { SfHelpers } from "../../src/sf/helpers";
 
 /** Fake runner: records the args it received, returns a canned envelope result. */
 function fakeRunner(data: unknown, calls: string[][] = []): SfRunner {
-  return { run: async (args: string[]) => { calls.push(args); return { ok: true, data }; } } as unknown as SfRunner;
+  const run = async (args: string[]) => { calls.push(args); return { ok: true, data }; };
+  return { run, runWithLargeArg: (base: string[], large: LargeArg) => run([...base, large.inlineFlag, large.value]) } as unknown as SfRunner;
 }
 
 describe("sf/helpers", () => {
@@ -179,6 +187,12 @@ describe("sf/helpers", () => {
     const calls: string[][] = [];
     await new SfHelpers(fakeRunner({ records: [] }, calls)).query("SELECT Id FROM Account");
     expect(calls[0]).toEqual(["data", "query", "--query", "SELECT Id FROM Account"]);
+  });
+
+  it("remplace les retours à la ligne d'une SOQL par des espaces", async () => {
+    const calls: string[][] = [];
+    await new SfHelpers(fakeRunner({ records: [] }, calls)).query("SELECT Id\r\nFROM Account\nLIMIT 1");
+    expect(calls[0]).toEqual(["data", "query", "--query", "SELECT Id FROM Account LIMIT 1"]);
   });
 });
 ```
@@ -232,4 +246,4 @@ describe("services/org.service", () => {
 
 ## Integrity verification
 
-Detailed in `@references/rules/verification.md`. Key points (if enabled): `test/` mirrors `src/`, vitest only (`node` environment — no jsdom, no second framework); no real network, `sf` process, org, or filesystem — `cross-spawn` and fs reads mocked, a test never spawns `sf`; test names in explicit French; runner tests cover the `--json` args array, non-zero status, `ENOENT`, unparseable output, and the length-guard / temp-file spill paths; services and helpers tested with injected fakes (`Result` flow asserted, not `stdout`/`process.exit`); `npm test` exits 0 as part of the blocking chain; no suite scaffolded when Phase 1 tests = No. Run silently; report only on a discrepancy.
+Detailed in `@references/rules/verification.md`. Key points (if enabled): `test/` mirrors `src/`, vitest only (`node` environment — no jsdom, no second framework); no real network, `sf` process, org, or filesystem — `cross-spawn` and fs reads mocked, a test never spawns `sf`; test names in explicit French; runner tests cover the `--json` args array, the refused line break, non-zero status, `ENOENT`, unparseable output, and the length-guard / temp-file spill paths; services and helpers tested with injected fakes (`Result` flow asserted, not `stdout`/`process.exit`); `npm test` exits 0 as part of the blocking chain; no suite scaffolded when Phase 1 tests = No. Run silently; report only on a discrepancy.

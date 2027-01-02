@@ -24,6 +24,7 @@ The tool shells out to the user's `sf` binary with `--json` and parses the envel
 - **Never resolve `sf` from the current directory**: on Windows, both `cross-spawn` (its `which` lookup) and `cmd.exe` look in the current directory before PATH, so a `sf.cmd` dropped in the folder the tool is run from would run instead of the CLI (checked on cross-spawn 7.0.6, 2027-01-01). `findOnPath` returns the absolute path found in PATH only, and the child gets `NoDefaultCurrentDirectoryInExePath=1`, which covers the `node` call inside the shim. Both are needed: the absolute path alone still lets a planted `node.cmd` run.
 - **Install (cross-OS, documented in the README, not imposed)**: the official `sf` installer bundles its own Node; `npm install -g @salesforce/cli` also works on the system Node. Either way the tool only needs `sf` reachable (PATH or `SF_CLI_PATH`).
 - **Use `cross-spawn`, not `node:child_process`.** On Windows the `sf` binary is a `sf.cmd` shim; a bare `child_process.spawn("sf", …, { shell: false })` fails with `ENOENT` (Node's security fix blocks running a `.cmd` without a shell). `cross-spawn` resolves the shim and runs it through `cmd.exe /d /s /c` with each argument quoted and escaped, but it doubles the escaping only for a shim under `node_modules/.bin`. The global npm shim (`%AppData%\npm\sf.cmd`) hands `%*` to a second `cmd.exe` parse, so an argument with an odd number of `"` followed by `&`, `|`, `<` or `>` runs a command (checked on cross-spawn 7.0.6, 2026-12-06). The runner therefore refuses any argument that contains `"`. Add `cross-spawn ^7.0.6` (dependency) + `@types/cross-spawn ^6.0.6` (dev), see `@references/rules/config.md`. `esModuleInterop` is on, so the default import works.
+- **No line break in an argument**: `cmd.exe` stops reading the line there, which drops the rest, `--json` included (checked with a fake `sf.cmd`, 2027-01-02). `run()` refuses such a value; a helper that takes a free text (SOQL, SOSL) replaces its line breaks with spaces before the call, whether the text then goes inline or to the temp file: `soql.replace(/[\r\n]+/g, " ")`.
 
 ## Runner — `src/sf/runner.ts`
 
@@ -76,6 +77,8 @@ export class SfRunner {
   async run<T>(args: string[]): Promise<Result<T>> {
     // Windows: cmd.exe re-parses a global npm sf.cmd, where a " in an argument breaks out of its quotes.
     if (args.some((a) => a.includes('"'))) return this.fail("Le caractère \" n'est pas accepté dans une valeur transmise à sf.");
+    // Windows: cmd.exe stops at a line break, the rest of the command (--json included) would be lost.
+    if (args.some((a) => /[\r\n\0]/.test(a))) return this.fail("Une valeur transmise à sf contient un retour à la ligne.");
     if (this.overflows(args)) {   // guard BEFORE spawning: a too-long line dies in cmd.exe with an opaque message
       return this.fail(
         "Commande sf trop longue pour la ligne de commande Windows (~8191 caractères). Passez l'argument volumineux (ex. SOQL) via un fichier, ou réduisez-le.",
@@ -156,7 +159,7 @@ Failure mode: `sf` is a Windows `.cmd` shim launched through cmd.exe (~8191-char
    The temp file holds non-secret SOQL under the OS temp dir and is **always removed** (`finally`, `@references/rules/security.md`).
 2. **Length guard (defensive backstop).** `run()` checks the assembled command line against `cmdLineBudget` (default **6000** chars on Windows, generous elsewhere — injectable for tests) and returns a **clear** `Result` error if it would overflow, so any command that did not spill (a future helper, a huge flag value) fails with an actionable message instead of the opaque parse error. A secondary check maps a cmd.exe "too long" / "trop longue" message to the same clear error.
 
-Any new helper carrying a potentially-large text argument (SOQL, SOSL, a long value list) **must** route it through `runWithLargeArg` with the correct inline/file flag pair from the catalog — never `run()` with a raw inline arg.
+Any new helper carrying a potentially-large text argument (SOQL, SOSL, a long value list) **must** route it through `runWithLargeArg`, line breaks replaced by spaces, with the correct inline/file flag pair from the catalog — never `run()` with a raw inline arg.
 
 ## Composition root wiring — `src/cli.ts`
 
@@ -179,9 +182,9 @@ setDefaultOrg(alias: string): Promise<Result<void>>         // sf config set tar
 loginWeb(alias: string): Promise<Result<void>>              // sf org login web --alias <alias>  (sf opens the browser) → auth-orgs.md §2
 logout(alias: string): Promise<Result<void>>                // sf org logout --target-org <alias> --no-prompt → auth-orgs.md §2
 reconnect(alias: string): Promise<Result<void>>             // re-run sf org login web on an expired token    → auth-orgs.md §2
-query(soql: string, org?: string): Promise<Result<QueryResult>>          // sf data query (--query, or --file for long SOQL)      → data.md §8
-queryTooling(soql: string, org?: string): Promise<Result<QueryResult>>   // sf data query --use-tooling-api (--query|--file)       → data.md §8
-bulkExport(soql: string, outputFile: string, org?: string): Promise<Result<BulkJobInfo>>  // sf data export bulk (--query|--query-file) --output-file <f> → data.md §8
+query(soql: string, org?: string): Promise<Result<QueryResult>>          // sf data query (--query, or --file for long SOQL; line breaks → spaces) → data.md §8
+queryTooling(soql: string, org?: string): Promise<Result<QueryResult>>   // sf data query --use-tooling-api (--query|--file; line breaks → spaces) → data.md §8
+bulkExport(soql: string, outputFile: string, org?: string): Promise<Result<BulkJobInfo>>  // sf data export bulk (--query|--query-file; line breaks → spaces) --output-file <f> → data.md §8
 bulkImport(file: string, sobject: string, org?: string): Promise<Result<BulkJobInfo>>     // sf data import bulk --file <f> --sobject <s>         → data.md §8
 runApex(file: string, org?: string): Promise<Result<ApexRunResult>>      // sf apex run --file <file>                      → apex.md §7
 ```
@@ -218,7 +221,8 @@ export class SfHelpers {
     const base = ["data", "query"];
     if (org) base.push("--target-org", org);           // org is a separate argv element
     // soql is never spliced into a string: inline as a discrete element, or written to a temp file when too long.
-    return this.runner.runWithLargeArg<QueryResult>(base, { inlineFlag: "--query", fileFlag: "--file", value: soql, ext: ".soql" });
+    const value = soql.replace(/[\r\n]+/g, " ");     // run() refuses a line break
+    return this.runner.runWithLargeArg<QueryResult>(base, { inlineFlag: "--query", fileFlag: "--file", value, ext: ".soql" });
   }
 }
 ```
@@ -265,7 +269,7 @@ Both modes use the same `SfRunner` and the same `Result<T>` contract.
 ## Anti-patterns — what NOT to do
 
 - **Do not** build the `sf` command as a concatenated string or use `shell: true` with interpolated input — pass an args array via `cross-spawn`.
-- **Do not** remove the `"` guard of `run()` or call `spawn` outside `run()`: cross-spawn escapes a global npm `sf.cmd` only once.
+- **Do not** remove the `"` guard or the line-break guard of `run()`, or call `spawn` outside `run()`: cross-spawn escapes a global npm `sf.cmd` only once.
 - **Do not** pass the bare name `sf` to `spawn`: go through `findOnPath`, and keep `NoDefaultCurrentDirectoryInExePath` in the child environment.
 - **Do not** call `node:child_process.spawn("sf", …)` directly — on Windows it fails to resolve the `sf.cmd` shim (`ENOENT`). Use `cross-spawn`.
 - **Do not** spawn `sf` from a `services/` or `commands/` module — the runner lives in `src/sf/runner.ts` and is the only spawner; other layers call it.
@@ -279,4 +283,4 @@ Both modes use the same `SfRunner` and the same `Result<T>` contract.
 
 ## Integrity verification
 
-Detailed in `@references/rules/verification.md`. Key points: every `sf` call goes through `SfRunner.run` (`cross-spawn`, args array, `--json` appended) — the only spawner in the tool; the binary is resolved from `SF_CLI_PATH` / `config.sfPath` / PATH (`findOnPath`, never the current directory, `NoDefaultCurrentDirectoryInExePath` set for the child), and `ENOENT` maps to a clear "sf not found" `Result` error; every helper's command and flags are traceable to a `sf-cli-reference/` section (never invented; sObject fields verified via `describe` before writing SOQL); no token read, stored, or logged; a potentially-large SOQL/SOSL is routed through `runWithLargeArg` (inline when it fits, temp-file spill otherwise, file always removed) and `run()` guards the Windows command-line length with a clear, actionable error; `sf` v2 only, never `sfdx`. Run silently; report only on a discrepancy.
+Detailed in `@references/rules/verification.md`. Key points: every `sf` call goes through `SfRunner.run` (`cross-spawn`, args array, `--json` appended) — the only spawner in the tool; `run()` refuses an argument containing `"` or a line break, and the SOQL helpers replace line breaks with spaces; the binary is resolved from `SF_CLI_PATH` / `config.sfPath` / PATH (`findOnPath`, never the current directory, `NoDefaultCurrentDirectoryInExePath` set for the child), and `ENOENT` maps to a clear "sf not found" `Result` error; every helper's command and flags are traceable to a `sf-cli-reference/` section (never invented; sObject fields verified via `describe` before writing SOQL); no token read, stored, or logged; a potentially-large SOQL/SOSL is routed through `runWithLargeArg` (inline when it fits, temp-file spill otherwise, file always removed) and `run()` guards the Windows command-line length with a clear, actionable error; `sf` v2 only, never `sfdx`. Run silently; report only on a discrepancy.

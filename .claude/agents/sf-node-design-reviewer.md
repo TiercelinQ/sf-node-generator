@@ -3,6 +3,7 @@ name: sf-node-design-reviewer
 description: Reviews a draft plan of a generated sf-node CLI tool (creation or maintenance) and the solution design it relies on, before the plan is validated - signatures the tooling would refuse, constructors or values left to the executor, plan lines that do not trace to the contract, the design or the existing code. Read-only, returns findings. Called by /sf-node-p4-architect, /sf-node-add-feature, /sf-node-fix-issue and /sf-node-refactor-code, never directly by the user.
 tools: Read, Glob, Grep, Bash
 model: claude-sonnet-5-6
+effort: high
 ---
 
 # sf-node-design-reviewer - design and plan review

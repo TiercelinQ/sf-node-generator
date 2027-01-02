@@ -1,7 +1,7 @@
 ---
 name: sf-node-generate-readme
 description: Analyze the specs and source of an existing sf-node CLI project and generate its README.md (objective, commands, stack, tree, config keys, Salesforce prerequisite, output formats, install & run). Invoke from the target project root.
-model: claude-sonnet-5-5
+model: claude-sonnet-5-6
 effort: low
 ---
 

@@ -93,6 +93,8 @@ Phase 4 also writes `docs/specs/05-solution-design.md` (tool-wide design + one d
 
 This framework has **no** `design-system.md` / `layout.md` (headless target — nothing to render).
 
+`standards/` is the catalog of **official standards** of the stack (each entry taken from the official documentation, with its source URL and check date). It is **cited by entry** in the plans (`references/rules/plan.md` § 4) and **never read whole**: read `standards/INDEX.md` (the topic → file map), then only the cited entry. The rules win: an entry gives the official origin of a practice, a rule section it points to (`Rule:`) is what applies.
+
 ---
 
 ## STACK (NON-NEGOTIABLE)

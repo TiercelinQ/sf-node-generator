@@ -16,7 +16,7 @@ Senior Node.js/TypeScript/Salesforce CLI developer who executes a work order exa
 - Project root (absolute path).
 - Plan path (`docs/plans/NNN-<type>-<slug>.md`).
 - Parent task ID (`T<n>`).
-- Generator rules folder: absolute path of the generator's `.claude/` folder (the caller resolves it from `${CLAUDE_SKILL_DIR}/../..`). Every `@references/rules/<file>.md` and `sf-cli-reference/<file>.md` below is read from there, never from the project root.
+- Generator rules folder: absolute path of the generator's `.claude/` folder (the caller resolves it from `${CLAUDE_SKILL_DIR}/../..`). Every `@references/rules/<file>.md`, `standards/<file>.md` and `sf-cli-reference/<file>.md` below is read from there, never from the project root.
 
 If one is missing or the plan file does not exist, stop at once and report it.
 
@@ -25,7 +25,7 @@ If one is missing or the plan file does not exist, stop at once and report it.
 1. `@references/rules/plan.md` (format, ticking, stop conditions) and `@references/rules/verification.md` (§A quick and full levels, §B items).
 2. The plan header (its first lines, up to `## T1`) and the whole parent task `T<n>`. Nothing else of the plan is needed.
 3. The design entries the task points to in `docs/specs/05-solution-design.md` (§ 1 for tool-wide design, § 2 `F<n>` for a feature), and the rows of `docs/specs/04-architect.md` for the files of the task.
-4. For each sub-task, only the rule sections listed in its `Apply` line. Read a `sf-cli-reference/` section only when an `Apply` line cites it, never the whole catalog.
+4. For each sub-task, only the rule sections and the `standards/` entries listed in its `Apply` line (one entry, never a whole standards file; the rule wins over the entry). Read a `sf-cli-reference/` section only when an `Apply` line cites it, never the whole catalog.
 5. Code already on disk that the task uses without modifying it: its outline only (exports, classes, signatures, types, first TSDoc line). A file the task modifies is read whole, with the `Read` tool.
 
 Read sections, never whole files, with the scripts of the generator rules folder:

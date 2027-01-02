@@ -15,6 +15,7 @@ sf-node/
 ├── LICENSE
 ├── .gitignore / .gitattributes
 └── .claude/
+    ├── standards/            # Catalogue de standards officiels (INDEX + un fichier par sujet, URL et date par entrée), cité par entrée dans les plans ; les rules gagnent
     ├── sf-cli-reference/     # Catalogue commandes/flags sf v2 (chargé par section, jamais en entier)
     ├── agents/
     │   ├── sf-node-executor.md         # Sous-agent Sonnet : exécute à la lettre une tâche d'un plan

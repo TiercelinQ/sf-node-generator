@@ -178,6 +178,7 @@ Coupling is **mandatory** - every generated tool integrates the `sf` v2 CLI (nev
   - `bump-release.mjs` - version bump (release)
   - `search-sf-catalog.mjs` - `sf` command and flag lookup in `sf-cli-reference/`
 - `.claude/templates/delivery/` - template of the delivered `.claude/settings.json`
+- `.claude/standards/` - official standards catalog (INDEX + one file per topic, source URL and check date per entry), cited by entry in the plans; the rules win
 - `.claude/sf-cli-reference/` - `sf` v2 command/flag catalog (loaded by section)
 
 ---

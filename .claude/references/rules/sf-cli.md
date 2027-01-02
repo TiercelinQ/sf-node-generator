@@ -91,8 +91,10 @@ export class SfRunner {
       const child = spawn(bin, [...args, "--json"], {   // cross-spawn, args array
         env: { ...process.env, NoDefaultCurrentDirectoryInExePath: "1" },   // cmd.exe: no lookup in the current directory
       });
+      child.stdout?.setEncoding("utf8");                 // cross-spawn types streams as nullable
+      child.stderr?.setEncoding("utf8");
       let out = "", err = "";
-      child.stdout?.on("data", (d) => (out += d));       // cross-spawn types streams as nullable
+      child.stdout?.on("data", (d) => (out += d));
       child.stderr?.on("data", (d) => (err += d));
       child.on("error", (e) =>
         resolve(this.fail(e.message.includes("ENOENT") ? NOT_FOUND : e.message)));
@@ -142,6 +144,7 @@ export class SfRunner {
 
 - `spawn(bin, [...args, "--json"], { env })` via **`cross-spawn`**: argument array. On Windows cross-spawn runs the `.cmd` shim through `cmd.exe`, so `run()` first refuses any argument that contains `"`, the only character that breaks out of a quoted argument through the global npm shim. User values (alias, SOQL, paths) are **separate array elements**, never spliced into a string; SOQL string literals use single quotes. Together this is the command-injection guard (`@references/rules/security.md`).
 - The runner returns `Result<T>` (`@references/rules/errors.md`) — never throws across a layer. The command boundary maps a failed `Result` to a `stderr` message + a non-zero exit code (`@references/rules/cli.md`); the `sf` runner itself never calls `process.exit`.
+- **Decode each stream, never each chunk**: `setEncoding("utf8")` on `stdout` and `stderr` before the first read. `out += d` on raw chunks decodes each one alone, so an accented character cut between two chunks of a long answer comes back as replacement characters (checked with a fake `sf`, 2027-01-02).
 - Parse **defensively**: `sf` field names vary across CLI versions. Read the `status` / `result` envelope, guard missing fields, and verify the actual shape at generation time against the installed `sf`.
 - Map a non-zero `status` / `ENOENT` / unparseable output to a `Result` error. Named errors (`SfCliNotFoundError`, `SfCommandError`) live in `src/errors.ts` for the cases a service wants to raise instead of returning (`@references/rules/errors.md`).
 - The runner stays **uninstrumented for progress** — the surrounding **service** wraps each `sf` operation with a `progress.step` (the spinner animates during the async spawn); `sf/` keeps its purity (`@references/rules/progress.md`, `@references/rules/architecture.md`).
@@ -283,4 +286,4 @@ Both modes use the same `SfRunner` and the same `Result<T>` contract.
 
 ## Integrity verification
 
-Detailed in `@references/rules/verification.md`. Key points: every `sf` call goes through `SfRunner.run` (`cross-spawn`, args array, `--json` appended) — the only spawner in the tool; `run()` refuses an argument containing `"` or a line break, and the SOQL helpers replace line breaks with spaces; the binary is resolved from `SF_CLI_PATH` / `config.sfPath` / PATH (`findOnPath`, never the current directory, `NoDefaultCurrentDirectoryInExePath` set for the child), and `ENOENT` maps to a clear "sf not found" `Result` error; every helper's command and flags are traceable to a `sf-cli-reference/` section (never invented; sObject fields verified via `describe` before writing SOQL); no token read, stored, or logged; a potentially-large SOQL/SOSL is routed through `runWithLargeArg` (inline when it fits, temp-file spill otherwise, file always removed) and `run()` guards the Windows command-line length with a clear, actionable error; `sf` v2 only, never `sfdx`. Run silently; report only on a discrepancy.
+Detailed in `@references/rules/verification.md`. Key points: every `sf` call goes through `SfRunner.run` (`cross-spawn`, args array, `--json` appended) — the only spawner in the tool; `run()` refuses an argument containing `"` or a line break, and the SOQL helpers replace line breaks with spaces; output decoded with `setEncoding("utf8")` on each stream; the binary is resolved from `SF_CLI_PATH` / `config.sfPath` / PATH (`findOnPath`, never the current directory, `NoDefaultCurrentDirectoryInExePath` set for the child), and `ENOENT` maps to a clear "sf not found" `Result` error; every helper's command and flags are traceable to a `sf-cli-reference/` section (never invented; sObject fields verified via `describe` before writing SOQL); no token read, stored, or logged; a potentially-large SOQL/SOSL is routed through `runWithLargeArg` (inline when it fits, temp-file spill otherwise, file always removed) and `run()` guards the Windows command-line length with a clear, actionable error; `sf` v2 only, never `sfdx`. Run silently; report only on a discrepancy.

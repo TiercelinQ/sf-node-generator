@@ -67,10 +67,8 @@ vi.mock("cross-spawn");
 
 /** Fake child process: no real spawn, events driven by the test. */
 function fakeChild() {
-  const child = new EventEmitter() as EventEmitter & { stdout: EventEmitter; stderr: EventEmitter };
-  child.stdout = new EventEmitter();
-  child.stderr = new EventEmitter();
-  return child;
+  const stream = () => Object.assign(new EventEmitter(), { setEncoding: vi.fn() });   // the runner sets utf8 on both streams
+  return Object.assign(new EventEmitter(), { stdout: stream(), stderr: stream() });
 }
 
 describe("sf/runner", () => {
@@ -89,6 +87,7 @@ describe("sf/runner", () => {
     expect(bin).toBe("/opt/sf");
     expect(args).toEqual(["org", "list", "--json"]);
     expect(options?.env?.NoDefaultCurrentDirectoryInExePath).toBe("1");
+    expect(child.stdout.setEncoding).toHaveBeenCalledWith("utf8");   // without it, an accent cut between two chunks is damaged
   });
 
   it("mappe un status non zero en erreur", async () => {

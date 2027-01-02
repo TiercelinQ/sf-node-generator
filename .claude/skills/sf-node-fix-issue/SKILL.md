@@ -57,7 +57,7 @@ Read the actual error before touching code (command output, stack trace, the pin
 
 ### 6. Exit-code / stdout-stderr desync (the CLI I/O contract, `@references/rules/cli.md`)
 
-- Wrong exit code → the mapping is `warning → 0` / `error → 1` for a returned `Result`, and `toExitCode` (`ValidationError` / commander usage → 2, else 1) for a thrown error, **at the `cli.ts` boundary**. A scattered magic exit number or a `process.exit` outside `cli.ts` is the bug (a command sets `process.exitCode`).
+- Wrong exit code → the mapping is `warning → 0` / `error → 1` for a returned `Result`, and `toExitCode` (`ValidationError` / commander usage → 2, else 1) for a thrown error, **at the `cli.ts` boundary**. A scattered magic exit number or a `process.exit` outside the global handlers of `cli.ts` is the bug (a command sets `process.exitCode`).
 - Data on stderr, or a log / human message on stdout → stdout is **data only** (the `output/` formatter's bytes); stderr carries pino logs + the one-line human message. A `console.log` in delivered code is a defect (only `log.*`).
 - A dataset emitted with `console.log(JSON.stringify(...))` → route it through `formatOutput(...)` (`@references/rules/output.md`).
 

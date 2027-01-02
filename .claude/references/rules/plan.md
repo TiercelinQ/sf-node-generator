@@ -78,7 +78,7 @@ Derived by `/sf-node-p4-architect` from the validated contract and solution desi
 
 Each parent task from T2 on leaves the project compilable: `npm run typecheck` and `npm run lint` pass at its end (quick verification, `@references/rules/verification.md` §A). The delivery files (README, generated `CLAUDE.md`, `docs/release/CHANGELOG.md`, `.claude/settings.json`, S0) are written by `/sf-node-p5-development` after the last task, outside the plan.
 
-Always-on reminders the executor applies to every sub-task, without citation: TypeScript strict, no `any` without justification, TSDoc on classes and public API, no `// TODO` or placeholder, `stdout` for data only, no `console.*`, `process.exit` in `src/cli.ts` only, no process spawned outside `src/sf/runner.ts`, no library outside the contract.
+Always-on reminders the executor applies to every sub-task, without citation: TypeScript strict, no `any` without justification, TSDoc on classes and public API, no `// TODO` or placeholder, `stdout` for data only, no `console.*`, `process.exit` in the global handlers of `src/cli.ts` only, no process spawned outside `src/sf/runner.ts`, no library outside the contract.
 
 ## 6. Maintenance plans (`feature`, `fix`, `refactor`)
 

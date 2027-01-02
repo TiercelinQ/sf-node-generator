@@ -52,7 +52,7 @@ The generated tool is a **headless Node.js/TypeScript CLI mandatorily coupled to
 ## Unidirectional imports
 
 ```
-src/cli.ts  (composition root — the only commander bootstrap, the only process.exit)
+src/cli.ts  (composition root — the only commander bootstrap, the only process.exit: global handlers)
    └─▶ commands/ ──▶ services/ ──▶ sf/          business logic → process execution
               ├───▶ output/                     commands format the returned data → stdout / file
               └───▶ prompts/                    guided assistant only: commands ask the missing values (prompts import only types + guard)
@@ -131,7 +131,7 @@ Phase 5 delivers the tree above through the creation plan, not by layer: T1 foun
 
 - **Do not** put business logic in a command or a formatter. Commands parse + delegate + format; services own the logic; `sf/` owns the process; `output/` renders.
 - **Do not** call `sf`/`cross-spawn` from a command or a service module other than `src/sf/` — every `sf` call goes through `src/sf/runner.ts` (`@references/rules/sf-cli.md`).
-- **Do not** import `commander`, read `process.argv`, or call `process.exit` from a `service`, `sf`, or `output` module — those are CLI concerns owned by `commands/` (set the exit code) and `cli.ts` (call `process.exit`).
+- **Do not** import `commander`, read `process.argv`, or call `process.exit` from a `service`, `sf`, or `output` module — those are CLI concerns owned by `commands/` (set the exit code) and the global handlers of `cli.ts` (call `process.exit`).
 - **Do not** let `output/` import `sf/` or a service, or let `sf/` import a CLI concern — keep the bottom layers dependency-clean.
 - **Do not** skip a layer (a command reaching into `sf/`, a service formatting output) — the chain is `cli → commands → services → sf`, with `commands → output` for rendering.
 - **Do not** `console.log` a dataset — route every user-facing dataset through an `output/` formatter with an explicit destination (`@references/rules/output.md`).

@@ -137,7 +137,7 @@ If the user reports an anomaly after delivery, apply the `@references/rules/arch
 - **Do not** `console.log` a dataset — route it through `output/` with an explicit `{ format, destination }`.
 - **Do not** write data to stdout mixed with logs, or a log/human message to stdout — stdout is data only, stderr carries logs + messages.
 - **Do not** read, store, or log an org token — `sf` owns credentials; the tool stores at most a non-secret alias.
-- **Do not** call `process.exit` outside `cli.ts` or hardcode an exit code as a magic number — a command sets `process.exitCode`; the boundary owns the mapping.
+- **Do not** call `process.exit` outside the global handlers of `cli.ts` or hardcode an exit code as a magic number — a command sets `process.exitCode`; the boundary owns the mapping.
 - **Do not** introduce a library or a coupling-mode behavior not in the contract without the deviation protocol.
 - **Do not** exceed the contract silently — the diff + validation IS the protocol.
 

@@ -4,6 +4,10 @@ All notable changes to this generator are documented in this file.
 The format is based on Keep a Changelog, and this project adheres to Semantic Versioning.
 (This is the changelog of the **generator** itself, distinct from the `docs/release/CHANGELOG.md` of each generated tool.)
 
+## [3.0.1] - 2027-01-02
+### Changed
+- The two agents carry `effort: high`, like `sf-node-p5-development`; until now they followed the setting of the session.
+
 ## [3.0.0] - 2027-01-02
 ### Added
 - `.claude/references/rules/plan.md`: single source of every plan of a generated tool. Plans live in `docs/plans/` as `NNN-<type>-<slug>.md` (`create`, `feature`, `fix`, `refactor`; `000` reserved for the creation plan), each sub-task a self-sufficient work order, with ticking, stop conditions and resume. Its "Signature check" lists the signatures the tooling would refuse.
